@@ -11,7 +11,7 @@ const worldCopy = (nyata) =>
 
 // A section heading: plain words, then the outlined word that ends in the
 // crystal-ball full stop.
-function Title({ id, words }) {
+export function Title({ id, words }) {
   return (
     <h2 id={id}>
       {words[0]} <span className="hollow">{words[1]}<Dot /></span>
@@ -60,106 +60,88 @@ function unlens(e) {
 }
 export { worldCopy };
 
+// One heirloom, and behind it the vision: the project's real screenshot,
+// seen through a lens that follows the cursor. On a touch screen the vision
+// opens by itself once the item is in view. Used on the wardrobe shelf.
+export function PusakaItem({ item, index, link, hint, onOpen }) {
+  const go = () => {
+    rememberScroll();
+    onOpen?.(item.id);
+  };
+  return (
+    <li className="pusaka-item" id={"pusaka-" + item.id}>
+      <a
+        className="project-shot pusaka-stage"
+        href={projectHref(item.id)}
+        onClick={go}
+        tabIndex={-1}
+        aria-hidden="true"
+        onPointerEnter={lens}
+        onPointerMove={lens}
+        onPointerLeave={unlens}
+      >
+        {item.pusaka?.image ? (
+          <img className="pusaka-object" src={item.pusaka.image} alt="" loading="lazy" />
+        ) : (
+          <img className="pusaka-object" src={item.thumb || item.image} alt="" loading="lazy" />
+        )}
+        <span className="pusaka-vision">
+          <span className="project-parallax">
+            <ProjectMedia item={item} index={index} cta={link} />
+          </span>
+        </span>
+        <span className="pusaka-lens" />
+        {hint && <span className="pusaka-hint">{hint}</span>}
+      </a>
+      <div className="pusaka-info">
+        <p className="project-index">
+          {pad(index + 1)}
+          {item.pusaka && <> · {item.pusaka.name}</>}
+        </p>
+        <h3>{item.name}</h3>
+        {item.pusaka?.meaning && <p className="pusaka-meaning">{item.pusaka.meaning}</p>}
+        <a className="text-link" href={projectHref(item.id)} onClick={go}>
+          {link} <span className="visually-hidden">{item.name}</span>
+          <span aria-hidden="true">→</span>
+        </a>
+      </div>
+    </li>
+  );
+}
+
+// NYATA: the projects as a grid to scan in one pass, every fact on the card.
+// GAIB keeps them as heirlooms in the wardrobe of the Rumah (src/Rumah.jsx).
 export function ProjectList({ items, no, t }) {
   const c = t.projects;
-  const plain = t === COPY.nyata;
   return (
-    <section id="projects" className={"portfolio-section projects" + (plain ? " is-plain" : "")} aria-labelledby="projects-title">
+    <section id="projects" className="portfolio-section projects is-plain" aria-labelledby="projects-title">
       <header className="section-head reveal">
         <p className="section-kicker">{no} {c.kicker(pad(items.length))}</p>
         <Title id="projects-title" words={c.title} />
         <p className="section-lead">{c.lead}</p>
       </header>
-      {plain ? (
-        // NYATA: a grid to scan in one pass, every fact on the card.
-        <ol className="project-grid">
-          {items.map((item, i) => (
-            <li key={item.id} className="project-card reveal" style={{ "--rd": (i % 2) * 0.12 + "s" }}>
-              <a href={projectHref(item.id)} onClick={rememberScroll}>
-                <span className="project-card-shot">
-                  <ProjectMedia item={item} index={i} cta={c.link} />
-                </span>
-                <span className="project-card-meta">
-                  {pad(i + 1)}
-                  {item.year && <> · {item.year}</>}
-                  {item.role && <> · {item.role}</>}
-                </span>
-                <h3>{item.name}</h3>
-                <span className="project-card-summary">{item.summary}</span>
-                <span className="project-card-stack">{item.stack}</span>
-                <span className="project-card-link">
-                  {c.link} <span aria-hidden="true">→</span>
-                </span>
-              </a>
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <ol className="project-list">
-          {items.map((item, i) => (
-            <li key={item.id} className={"project-row reveal" + (i % 2 ? " is-flipped" : "")}>
-              {item.pusaka?.image ? (
-                // The heirloom, and behind it the vision: the project's real
-                // screenshot, seen through a lens that follows the cursor. On a
-                // touch screen the vision opens by itself once the row is in.
-                <a
-                  className="project-shot pusaka-stage"
-                  href={projectHref(item.id)}
-                  onClick={rememberScroll}
-                  tabIndex={-1}
-                  aria-hidden="true"
-                  onPointerEnter={lens}
-                  onPointerMove={lens}
-                  onPointerLeave={unlens}
-                >
-                  <img className="pusaka-object" src={item.pusaka.image} alt="" loading="lazy" />
-                  <span className="pusaka-vision">
-                    <span className="project-parallax">
-                      <ProjectMedia item={item} index={i} cta={c.link} />
-                    </span>
-                  </span>
-                  <span className="pusaka-lens" />
-                  <span className="pusaka-hint">{c.hint}</span>
-                </a>
-              ) : (
-                <a className="project-shot" href={projectHref(item.id)} onClick={rememberScroll} tabIndex={-1} aria-hidden="true">
-                  <span className="project-parallax">
-                    <img className="project-screenshot" src={item.image} alt="" loading="lazy" />
-                  </span>
-                  {/* No heirloom yet: the project's logo plays first as the row
-                      scrolls in, then the curtain lifts onto the screenshot. */}
-                  <span className="project-logo" style={{ "--logo-bg": item.logoBg || "#1c0f0c" }}>
-                    {item.logo ? (
-                      <img className="project-logo-mark" src={item.logo} alt="" />
-                    ) : (
-                      <span className="project-logo-mark project-logo-text">{item.logoText || item.name}</span>
-                    )}
-                  </span>
-                </a>
-              )}
-              <div className="project-info">
-                <p className="project-index">
-                  {pad(i + 1)}
-                  {item.year && <> · {item.year}</>}
-                </p>
-                <h3>{item.name}</h3>
-                <p className="project-tagline">{item.nameEn}</p>
-                {item.pusaka && (
-                  <p className="project-pusaka">
-                    <span>Pusaka</span> {item.pusaka.name}. {item.pusaka.meaning}
-                  </p>
-                )}
-                <p className="project-summary">{item.summary}</p>
-                <p className="project-stack">{item.stack}</p>
-                <a className="text-link" href={projectHref(item.id)} onClick={rememberScroll}>
-                  {c.link} <span className="visually-hidden">{item.name}</span>
-                  <span aria-hidden="true">→</span>
-                </a>
-              </div>
-            </li>
-          ))}
-        </ol>
-      )}
+      <ol className="project-grid">
+        {items.map((item, i) => (
+          <li key={item.id} className="project-card reveal" style={{ "--rd": (i % 2) * 0.12 + "s" }}>
+            <a href={projectHref(item.id)} onClick={rememberScroll}>
+              <span className="project-card-shot">
+                <ProjectMedia item={item} index={i} cta={c.link} />
+              </span>
+              <span className="project-card-meta">
+                {pad(i + 1)}
+                {item.year && <> · {item.year}</>}
+                {item.role && <> · {item.role}</>}
+              </span>
+              <h3>{item.name}</h3>
+              <span className="project-card-summary">{item.summary}</span>
+              <span className="project-card-stack">{item.stack}</span>
+              <span className="project-card-link">
+                {c.link} <span aria-hidden="true">→</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }
@@ -281,6 +263,32 @@ function contactLinks(contacts = {}) {
   return links;
 }
 
+// The contact cards and the CV button; the GAIB candle reveals the same set.
+export function ContactLinks({ profile, className = "contact-links" }) {
+  const links = contactLinks(profile.contacts);
+  return (
+    <div className={className}>
+      {links.map((link, i) => (
+        <a
+          key={link.label}
+          className="contact-link"
+          style={{ "--i": i }}
+          href={link.href}
+          {...(link.href.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+        >
+          <span className="contact-label">{link.label}</span>
+          <span className="contact-value">{link.value}</span>
+        </a>
+      ))}
+      {profile.cv && (
+        <a className="contact-cv" href={profile.cv} download>
+          Unduh CV <span aria-hidden="true">↓</span>
+        </a>
+      )}
+    </div>
+  );
+}
+
 export function Contact({ profile, no, t }) {
   const links = contactLinks(profile.contacts);
   return (
@@ -290,24 +298,7 @@ export function Contact({ profile, no, t }) {
         <Title id="contact-title" words={t.contact.title} />
       </div>
       <p className="section-lead reveal">{t.contact.lead}</p>
-      <div className="contact-links reveal">
-        {links.map((link) => (
-          <a
-            key={link.label}
-            className="contact-link"
-            href={link.href}
-            {...(link.href.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-          >
-            <span className="contact-label">{link.label}</span>
-            <span className="contact-value">{link.value}</span>
-          </a>
-        ))}
-        {profile.cv && (
-          <a className="contact-cv" href={profile.cv} download>
-            Unduh CV <span aria-hidden="true">↓</span>
-          </a>
-        )}
-      </div>
+      <ContactLinks profile={profile} className="contact-links reveal" />
       {!links.length && !profile.cv && (
         <p className="contact-empty reveal">[ISI: kontak dan CV di public/profile.json]</p>
       )}
@@ -333,10 +324,10 @@ export function SiteFooter({ profile, nyata, onCross }) {
   );
 }
 
-export const SECTIONS = [
-  ["projects", "Karya"],
-  ["about", "Tentang"],
-  ["experience", "Pengalaman"],
-  ["certificates", "Sertifikat"],
-  ["contact", "Kontak"],
-];
+// The sections of each world, in order; the nav and the (01) numbers follow
+// this list. GAIB has one: the Rumah, whose objects take the other nav links
+// (src/Rumah.jsx, ROOM_LINKS).
+export const SECTIONS = {
+  nyata: ["projects", "about", "experience", "certificates", "contact"],
+  gaib: ["rumah"],
+};

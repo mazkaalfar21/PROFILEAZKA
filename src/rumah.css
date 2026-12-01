@@ -1,0 +1,254 @@
+/* ───────── GAIB: the Rumah (src/Rumah.jsx) ─────────
+   The dukun's room, explored point-and-click. The world is the 3:2 room
+   photo with the objects placed on its floor in %; --px/--py (the cursor,
+   -1…1) push each layer by its depth --d. GSAP scales the world toward an
+   object when it opens (the "camera"). */
+html.lenis-stopped{overflow:hidden}
+.rumah{position:relative;height:100vh;height:100svh;min-height:640px;padding:0;overflow:hidden;background:#0c0604;border-top:1px solid rgba(247,242,236,.08)}
+.rumah-head{position:absolute;z-index:3;top:clamp(90px,12vh,130px);left:clamp(20px,6.2vw,110px);max-width:min(520px,40vw);pointer-events:none}
+.rumah-head>*{pointer-events:auto}
+.rumah-head{transition:opacity .5s ease,visibility .5s}
+.rumah.is-open .rumah-head{opacity:0;visibility:hidden}
+.rumah h2{font-size:clamp(40px,4.6vw,76px)}
+.rumah-head .section-lead{margin-top:20px;max-width:34ch}
+.rumah-count{display:flex;align-items:center;gap:12px;margin-top:22px;font-size:12px;letter-spacing:.08em;color:var(--asap)}
+.rumah-pips{display:inline-flex;gap:6px}
+.rumah-pips i{width:7px;height:7px;border-radius:50%;border:1px solid rgba(232,179,60,.55);transition:background .4s ease,box-shadow .4s ease}
+.rumah-pips i.is-on{background:var(--kunyit);box-shadow:0 0 10px rgba(232,179,60,.7)}
+.rumah-scroller{position:absolute;inset:0}
+.rumah-world{position:absolute;left:50%;top:50%;width:max(100%,calc(100svh * 1.5),960px);aspect-ratio:3/2;translate:-50% -51%}
+.rumah-cam{position:absolute;inset:0;will-change:transform}
+.rumah-bg,.rumah-fog{position:absolute;inset:-3%;translate:calc(var(--px,0) * -10px) calc(var(--py,0) * -6px)}
+.rumah-bg{background-size:cover;background-position:center;filter:brightness(.12) saturate(.7);transition:filter 2.2s ease .1s}
+.rumah.is-lit .rumah-bg{filter:brightness(.62) saturate(.95)}
+/* The head reads over the dark top-left of the room. */
+.rumah-fog{background:radial-gradient(ellipse 60% 70% at 12% 18%,rgba(12,6,4,.88),transparent 70%),linear-gradient(transparent 70%,rgba(12,6,4,.7));pointer-events:none}
+.rumah.is-flicker .rumah-bg{animation:rumah-flicker 1.2s steps(1) both}
+@keyframes rumah-flicker{0%,100%{filter:brightness(.62)}12%{filter:brightness(.15)}22%{filter:brightness(.8) hue-rotate(-12deg)}34%{filter:brightness(.2)}48%{filter:brightness(.7)}}
+
+.rumah-obj{position:absolute;z-index:1;left:var(--x);bottom:var(--b);width:var(--w);aspect-ratio:var(--ar);padding:0;background:none;border:0;cursor:pointer;color:inherit;
+ translate:calc(var(--px,0) * var(--d) * -26px) calc(var(--py,0) * var(--d) * -12px);
+ opacity:0;filter:brightness(.2);transition:opacity 1.4s var(--ease-out),filter 1.4s ease,scale .6s var(--ease-out);transition-delay:calc(.6s + var(--i) * .22s)}
+.rumah.is-lit .rumah-obj{opacity:1;filter:none}
+.rumah-obj:hover,.rumah-obj:focus-visible{scale:1.04;transition-delay:0s}
+.rumah-obj:focus-visible{outline:none}
+.rumah-art,.rumah-photo{position:relative;display:block;width:100%;height:100%;overflow:visible;object-fit:contain;object-position:bottom}
+.rumah-shadow{position:absolute;left:-8%;right:-8%;bottom:-4%;height:12%;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.75),transparent)}
+.rumah-glow{position:absolute;inset:-14%;border-radius:50%;background:radial-gradient(closest-side,rgba(232,179,60,.22),rgba(224,90,78,.08) 60%,transparent);opacity:0;transition:opacity .5s ease}
+.rumah-obj:hover .rumah-glow,.rumah-obj:focus-visible .rumah-glow{opacity:1}
+/* Something to touch: objects not yet seen breathe a faint warm light. */
+.rumah.is-lit .rumah-obj:not(.is-found) .rumah-glow{animation:rumah-call 4.5s ease-in-out calc(3s + var(--i) * .7s) infinite}
+@keyframes rumah-call{0%,100%{opacity:0}50%{opacity:.55}}
+.rumah-whisper{position:absolute;left:50%;bottom:calc(100% + 14px);translate:-50% 6px;display:grid;gap:3px;width:max-content;max-width:220px;padding:9px 14px;border-radius:12px;background:rgba(20,10,8,.86);border:1px solid rgba(232,179,60,.28);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-family:Bitter,serif;font-size:13px;line-height:1.35;color:#cdb9b0;text-align:center;opacity:0;pointer-events:none;transition:opacity .3s ease,translate .4s var(--ease-out)}
+.rumah-whisper strong{font-family:Inter,sans-serif;font-weight:500;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--kunyit)}
+.rumah-obj:hover .rumah-whisper,.rumah-obj:focus-visible .rumah-whisper{opacity:1;translate:-50% 0}
+/* Tall objects reach up to the head; their whisper sits on their face. */
+.rumah-obj:is(.is-lemari,.is-cermin) .rumah-whisper{bottom:auto;top:18%}
+.rumah.is-open .rumah-whisper{opacity:0!important}
+
+/* Each drawing's small life on hover. */
+.rumah-leak{opacity:.12;transition:opacity .6s ease}
+.rumah-door-r{transform-box:fill-box;transform-origin:right center;transition:transform .7s var(--ease-out)}
+.rumah-obj.is-lemari:is(:hover,:focus-visible) .rumah-door-r,.rumah-obj.is-lemari[aria-expanded="true"] .rumah-door-r{transform:scaleX(.72)}
+.rumah-obj.is-lemari:is(:hover,:focus-visible,[aria-expanded="true"]) .rumah-leak{opacity:.95}
+.rumah-cover{transform-box:fill-box;transform-origin:left bottom;transition:transform .6s var(--ease-out)}
+.rumah-obj.is-kitab:is(:hover,:focus-visible,[aria-expanded="true"]) .rumah-cover{transform:rotate(-7deg) translateY(-3px)}
+.rumah-pages-glow{opacity:0;transition:opacity .6s ease}
+.rumah-obj.is-kitab:is(:hover,:focus-visible,[aria-expanded="true"]) .rumah-pages-glow{opacity:.8}
+.rumah-flame{transform-box:fill-box;transform-origin:50% 100%;animation:rumah-flame 2.2s ease-in-out infinite}
+.rumah-halo{transform-box:fill-box;transform-origin:center;animation:rumah-halo 3s ease-in-out infinite}
+.rumah-obj.is-lilin:is(:hover,:focus-visible) .rumah-flame{animation-duration:.5s}
+@keyframes rumah-flame{0%,100%{transform:scale(1,1) skewX(0)}30%{transform:scale(.92,1.08) skewX(-4deg)}60%{transform:scale(1.05,.95) skewX(3deg)}}
+@keyframes rumah-halo{0%,100%{opacity:.75;transform:scale(1)}50%{opacity:1;transform:scale(1.08)}}
+.rumah-reflection{opacity:0;transition:opacity .9s ease;filter:sepia(.4) contrast(.9)}
+.rumah-obj.is-cermin:is(:hover,:focus-visible) .rumah-reflection{opacity:.6}
+.rumah-cat-head{transform-box:fill-box;transform-origin:50% 90%;transition:transform .5s var(--ease-out)}
+.rumah-eyes{transform-box:fill-box;transform-origin:center;animation:rumah-blink 5s infinite}
+@keyframes rumah-blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+.rumah-tail{transform-box:fill-box;transform-origin:0 100%;animation:rumah-tail 3.6s ease-in-out infinite}
+@keyframes rumah-tail{0%,100%{transform:rotate(0)}50%{transform:rotate(8deg)}}
+
+
+/* The panel: a side sheet beside the zoomed room, a bottom sheet on a phone. */
+.rumah-backdrop{position:fixed;inset:0;z-index:58;background:linear-gradient(90deg,transparent 40%,rgba(12,6,4,.55));animation:rumah-fade .5s ease both}
+.rumah-panel{position:fixed;z-index:60;top:0;right:0;bottom:0;width:min(620px,46vw);overflow-y:auto;overscroll-behavior:contain;padding:96px clamp(24px,3.4vw,52px) 120px;background:linear-gradient(180deg,rgba(24,12,9,.97),rgba(16,8,6,.98));border-left:1px solid rgba(232,179,60,.18);box-shadow:-30px 0 80px rgba(0,0,0,.5);animation:rumah-sheet .7s var(--ease-out) .25s both}
+.rumah-panel.is-closing,.rumah-backdrop.is-closing{animation:rumah-out .38s ease both}
+@keyframes rumah-sheet{from{opacity:0;translate:60px 0}}
+@keyframes rumah-fade{from{opacity:0}}
+@keyframes rumah-out{to{opacity:0}}
+.rumah-close{position:absolute;top:28px;left:clamp(24px,3.4vw,52px);display:inline-flex;align-items:center;gap:10px;padding:8px 16px;border-radius:30px;background:rgba(247,242,236,.06);border:1px solid rgba(247,242,236,.18);font-size:13px;color:var(--kapur);cursor:pointer;transition:border-color .25s ease,background .25s ease}
+.rumah-close span{font-size:18px;line-height:1}
+.rumah-close:hover,.rumah-close:focus-visible{border-color:var(--kunyit);background:rgba(232,179,60,.08)}
+.rumah-panel h2{font-size:clamp(36px,3.6vw,58px);line-height:.95;letter-spacing:-.035em}
+.rumah-panel-head{margin-bottom:44px}
+.rumah-panel .section-lead{font-size:15px}
+
+/* Wardrobe shelf. */
+.pusaka-shelf{list-style:none;margin:0;padding:0;display:grid;gap:56px}
+.pusaka-item{display:grid;gap:22px}
+.pusaka-info h3{font-size:clamp(28px,2.4vw,38px);line-height:1;letter-spacing:-.03em}
+.pusaka-info .project-index{margin-bottom:12px}
+.pusaka-meaning{margin:14px 0 20px;max-width:46ch;font-family:Bitter,serif;font-size:15px;line-height:1.55;color:#cdb9b0}
+.pusaka-item:hover .pusaka-object{scale:1.04}
+@media(hover:none){
+ .pusaka-item .pusaka-vision{--r:75%;transition:--r 1.4s cubic-bezier(.76,0,.24,1) 1.2s}
+ .pusaka-item .pusaka-object{filter:brightness(.6);transition:filter 1.4s ease 1.2s}
+}
+
+/* The primbon: one page at a time, turned in 3D. */
+.kitab{display:grid;gap:26px}
+.kitab-book{perspective:1600px}
+.kitab-page{min-height:min(520px,62vh);display:flex;padding:clamp(28px,3vw,44px);border-radius:4px 14px 14px 4px;background:radial-gradient(ellipse at 30% 20%,#e9dcc0,#cdb68e 70%,#a88f66);color:#2b1512;box-shadow:inset 18px 0 30px -18px rgba(43,21,18,.6),0 30px 70px rgba(0,0,0,.45);transform-origin:left center;animation:kitab-turn .8s var(--ease-out) both}
+.kitab-page.is-back{animation-name:kitab-back}
+@keyframes kitab-turn{from{transform:rotateY(-70deg);opacity:0}}
+@keyframes kitab-back{from{transform:rotateY(40deg);opacity:0}}
+.kitab-cover,.kitab-spell{display:flex;flex-direction:column;justify-content:center;gap:20px;width:100%}
+.kitab-page .section-kicker{color:#7a2a1e;margin:0}
+.kitab-title{margin:0;font-family:Archivo,sans-serif;font-stretch:expanded;font-weight:800;font-size:clamp(40px,4vw,64px);line-height:.92;letter-spacing:-.04em}
+.kitab-title .hollow{-webkit-text-stroke-color:#2b1512}
+.kitab-persona,.kitab-tafsir{margin:0;max-width:36ch;font-family:Bitter,serif;font-size:17px;line-height:1.6;color:#4a2a1e}
+.kitab-page .text-link{align-self:flex-start;padding:0 0 4px;background:none;color:#2b1512;border-color:rgba(43,21,18,.45);cursor:pointer}
+.kitab-page .text-link:hover{color:#7a2a1e;border-color:#7a2a1e}
+.kitab-no{margin:0;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:#7a2a1e}
+.kitab-name{margin:0;font-family:Archivo,sans-serif;font-stretch:expanded;font-weight:800;font-size:clamp(44px,5vw,76px);line-height:.9;letter-spacing:-.04em}
+.kitab-name.is-small{font-size:clamp(30px,3vw,44px)}
+.kitab-used{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 0;font-size:13px}
+.kitab-used span{margin-right:4px;letter-spacing:.14em;text-transform:uppercase;font-size:10px;color:#7a2a1e}
+.kitab-used a{padding:5px 12px;border-radius:20px;border:1px solid rgba(43,21,18,.35);transition:background .25s ease}
+.kitab-used a:hover{background:rgba(122,42,30,.12)}
+.kitab-nav{display:flex;align-items:center;gap:18px;font-size:13px;color:var(--asap)}
+.kitab-nav button{width:44px;height:44px;border-radius:50%;border:1px solid rgba(247,242,236,.22);background:none;color:var(--kapur);font-size:16px;cursor:pointer;transition:border-color .25s ease}
+.kitab-nav button:hover:not(:disabled){border-color:var(--kunyit)}
+.kitab-nav button:disabled{opacity:.3;cursor:default}
+
+/* The candle: light it, the contacts rise with its smoke. */
+.lilin-stage{display:flex;align-items:center;gap:30px;margin-bottom:34px}
+.lilin-candle{width:110px;flex:none;overflow:visible}
+.lilin-flame,.lilin-core,.lilin-halo,.lilin-smoke{opacity:0;transform-box:fill-box;transform-origin:50% 100%;transition:opacity .6s ease}
+.lilin.is-lit .lilin-flame,.lilin.is-lit .lilin-core{opacity:1;animation:lilin-catch .9s var(--ease-out) both,rumah-flame 2.2s ease-in-out .9s infinite}
+.lilin.is-lit .lilin-halo{opacity:1;transition-delay:.3s}
+.lilin.is-lit .lilin-smoke{animation:lilin-smoke 3.2s ease-out .6s infinite}
+@keyframes lilin-catch{from{transform:scale(.1,.1)}60%{transform:scale(1.1,1.25)}}
+@keyframes lilin-smoke{0%{opacity:0;transform:translateY(8px)}30%{opacity:.5}100%{opacity:0;transform:translateY(-26px)}}
+.lilin-light{border:0;cursor:pointer;background:var(--kunyit)}
+.lilin-light:hover{background:#f0c65e}
+.lilin-lit{margin:0;font-family:Bitter,serif;font-size:17px;color:var(--kunyit);animation:rumah-fade .6s ease both}
+.lilin-links{margin-top:0;grid-template-columns:1fr}
+.lilin-links>*{animation:lilin-rise .8s var(--ease-out) both;animation-delay:calc(.4s + var(--i,4) * .12s)}
+@keyframes lilin-rise{from{opacity:0;translate:0 28px;filter:blur(6px)}}
+
+.rumah-swipe{position:absolute;left:50%;bottom:14px;translate:-50% 0;margin:0;padding:6px 14px;border-radius:30px;background:rgba(20,10,8,.7);font-size:11px;letter-spacing:.14em;color:#cdb9b0;pointer-events:none}
+
+/* Phone: the head sits above a slice of the room you swipe through. */
+@keyframes rumah-up{from{translate:0 40%;opacity:0}}
+@media(max-width:700px){
+ .rumah{height:auto;min-height:0;overflow:visible;padding:96px 0 40px}
+ .rumah-head{position:relative;top:auto;left:auto;max-width:none;padding:0 20px 26px}
+ .rumah h2{font-size:clamp(38px,11vw,52px)}
+ .rumah-scroller{position:relative;inset:auto;height:min(56svh,480px);overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+ .rumah-scroller::-webkit-scrollbar{display:none}
+ /* Taller than the slice, with the ceiling cut off: the objects get the room. */
+ .rumah-world{position:relative;left:auto;top:auto;width:auto;height:135%;translate:0 -26%}
+ .rumah-fog{background:linear-gradient(rgba(12,6,4,.55),transparent 30%,transparent 75%,rgba(12,6,4,.7))}
+ .rumah-obj{scroll-snap-align:center}
+ .rumah-whisper{display:none}
+ .rumah-backdrop{background:rgba(12,6,4,.6)}
+ .rumah-panel{top:auto;left:0;width:auto;max-height:88svh;padding:84px 20px 110px;border-left:0;border-top:1px solid rgba(232,179,60,.2);border-radius:22px 22px 0 0;animation:rumah-up .6s var(--ease-out) both}
+ .rumah-close{top:22px;left:20px}
+ .lilin-stage{flex-direction:column;align-items:flex-start}
+}
+@media(prefers-reduced-motion:reduce){
+ .rumah-bg,.rumah-obj{transition:none}
+ .rumah-flame,.rumah-halo,.rumah-eyes,.rumah-tail,.rumah-obj .rumah-glow,.lilin-smoke,.lilin-flame,.lilin-core{animation:none!important}
+ .rumah-panel,.rumah-backdrop,.kitab-page,.lilin-links>*,.kucing-line{animation-name:rumah-fade!important;animation-delay:0s!important}
+}
+
+/* ───────── The cat (src/Kucing.jsx) ───────── */
+@keyframes rumah-say{from{opacity:0;translate:0 10px;scale:.96}}
+.kucing{position:absolute;z-index:2;left:var(--x);bottom:var(--b);width:calc(var(--w) * var(--ws,1));aspect-ratio:100/130;
+ translate:calc(var(--px,0) * -19px) calc(var(--py,0) * -9px);
+ opacity:0;transition:opacity 1.4s var(--ease-out) 1.5s,left var(--t,1s) linear,bottom var(--t,1s) ease-in-out,width var(--t,1s) ease}
+.rumah.is-lit .kucing{opacity:1}
+.kucing.is-behind{z-index:0}
+.kucing.has-line{z-index:3}
+.kucing-btn{position:absolute;inset:0;padding:0;border:0;background:none;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.kucing-btn:focus-visible{outline:none}
+.kucing-btn:is(:hover,:focus-visible) .rumah-glow{opacity:1}
+.kucing-btn:is(:hover,:focus-visible) .rumah-whisper{opacity:1;translate:-50% 0}
+.kucing.has-line .rumah-whisper,.kucing.is-purring .rumah-whisper{opacity:0!important}
+.kucing-btn:is(:hover,:focus-visible) .rumah-cat-head{transform:rotate(-12deg)}
+.kucing-art{transition:transform .3s ease}
+.kucing.is-flip .kucing-art{transform:scaleX(-1)}
+/* Something to touch until it has been met. */
+.rumah.is-lit .kucing:not(.is-met) .rumah-glow{animation:rumah-call 4.5s ease-in-out 5s infinite}
+/* Walking bobs, hopping arcs. */
+.kucing-body{transform-box:fill-box}
+.kucing.is-walk .kucing-body{animation:kucing-walk .3s ease-in-out infinite}
+.kucing.is-walk .rumah-tail{animation-duration:.6s}
+@keyframes kucing-walk{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.kucing.is-hop .kucing-btn{animation:kucing-hop var(--t,.7s) cubic-bezier(.3,0,.4,1)}
+@keyframes kucing-hop{0%{translate:0 0}45%{translate:0 -70%}100%{translate:0 0}}
+/* Hiding: only the eyes keep their light, and now and then a meow. */
+.kucing:not(.is-photo) .kucing-body{filter:brightness(.75)}
+.kucing.is-hidden .kucing-body,.kucing.is-hidden .kucing-photo{filter:brightness(.4)}
+.kucing.is-hidden .kucing-eye-glow{filter:drop-shadow(0 0 2px #f3c562) drop-shadow(0 0 5px #e8b33c)}
+.kucing-meong{position:absolute;left:55%;bottom:80%;font-family:Bitter,serif;font-style:italic;font-size:12px;color:rgba(232,179,60,.85);opacity:0;pointer-events:none;animation:kucing-meong 6s ease-out 2.5s infinite}
+@keyframes kucing-meong{0%{opacity:0;translate:0 6px}8%{opacity:1}30%{opacity:0;translate:8px -16px}100%{opacity:0}}
+/* Petted: a tremble, content eyes, fur and a purr rising. */
+.kucing.is-purring .kucing-body{animation:kucing-purr .09s linear infinite}
+@keyframes kucing-purr{0%,100%{transform:translate(0,0)}50%{transform:translate(.5px,-.5px)}}
+.kucing-content{opacity:0}
+.kucing.is-purring .kucing-content{opacity:1}
+.kucing.is-purring .rumah-eyes{opacity:0}
+.kucing.is-purring .rumah-tail{animation-duration:1.2s}
+.kucing-purr{position:absolute;inset:0;pointer-events:none}
+.kucing-purr b{position:absolute;left:50%;bottom:96%;font-family:Bitter,serif;font-style:italic;font-weight:400;font-size:14px;color:var(--kunyit);animation:kucing-prr 1.3s ease-out infinite}
+.kucing-purr i{position:absolute;bottom:45%;width:3px;height:3px;border-radius:50%;background:#cdb9b0;opacity:0;animation:kucing-fur 1.5s ease-out infinite}
+.kucing-purr i:nth-child(1){left:28%}
+.kucing-purr i:nth-child(2){left:55%;animation-delay:.5s}
+.kucing-purr i:nth-child(3){left:76%;animation-delay:1s}
+@keyframes kucing-prr{0%{opacity:0;translate:-50% 4px}20%{opacity:1}100%{opacity:0;translate:-50% -20px}}
+@keyframes kucing-fur{0%{opacity:.8;transform:translate(0,0)}100%{opacity:0;transform:translate(9px,-32px)}}
+/* What it says. */
+.kucing-line{position:absolute;bottom:calc(100% + 16px);left:0;width:max-content;max-width:290px;display:grid;gap:14px;padding:14px 16px;border-radius:14px 14px 14px 4px;background:rgba(20,10,8,.93);border:1px solid rgba(232,179,60,.35);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);animation:rumah-say .45s var(--ease-out) both}
+.kucing-line.is-left{left:auto;right:0;border-radius:14px 14px 4px 14px}
+.kucing-line p{margin:0;font-family:Bitter,serif;font-size:15px;line-height:1.5;color:var(--kapur)}
+.kucing-prize{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
+.kucing-prize .nh-button{padding:10px 18px;border:0;font-size:13px;cursor:pointer;background:var(--kunyit);color:var(--arang)}
+.kucing-prize .nh-button:hover{background:#f0c65e}
+.kucing-prize .text-link{padding:0 0 4px;background:none;font-size:13px;cursor:pointer}
+
+/* Sound and lights, under the counter. */
+.rumah-toggles{display:flex;flex-wrap:wrap;gap:18px;margin-top:12px}
+.rumah-toggles button{padding:0 0 2px;background:none;border:0;border-bottom:1px solid rgba(247,242,236,.22);font-size:12px;letter-spacing:.04em;color:var(--asap);cursor:pointer;transition:color .25s ease,border-color .25s ease}
+.rumah-toggles button:hover{color:var(--kunyit);border-color:var(--kunyit)}
+
+/* Lights out: black, but for a candle's reach around the cursor. */
+.rumah-dark{position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(circle 200px at var(--lx,80%) var(--ly,70%),rgba(243,197,98,.1),rgba(6,3,2,.5) 42%,rgba(3,1,0,.96) 100%);animation:rumah-fade 1.2s ease both}
+
+/* The secret outfit swatch, once won. */
+.outfit-swatch.is-secret{box-shadow:0 0 0 1px rgba(232,179,60,.7),0 0 12px rgba(232,179,60,.45)}
+
+@media(max-width:700px){
+ .kucing-line{max-width:220px;font-size:14px}
+ .kucing .rumah-whisper{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+ .kucing{transition:opacity .3s ease}
+ .kucing-body,.kucing-btn,.kucing-purr *,.kucing-meong{animation:none!important}
+ .kucing-meong{opacity:1}
+ .kucing-purr b{opacity:1;translate:-50% 0}
+}
+
+/* The photo cat: the picture, with living eyes laid exactly over its own. */
+.kucing.is-photo{aspect-ratio:458/900}
+.kucing-figure{position:relative;display:block;width:100%;height:100%;transform-origin:50% 100%;transition:transform .5s var(--ease-out)}
+.kucing-photo{display:block;width:100%;height:100%;object-fit:contain;filter:brightness(.85);transition:filter .6s ease}
+.kucing-eyes{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.kucing-eyes .kucing-eye-glow ellipse{transform-box:fill-box;transform-origin:center}
+.kucing.is-photo .kucing-btn:is(:hover,:focus-visible) .kucing-figure{transform:rotate(-3deg)}
+.kucing.is-photo.is-flip .kucing-figure{transform:scaleX(-1)}
+.kucing.is-photo.is-flip .kucing-btn:is(:hover,:focus-visible) .kucing-figure{transform:scaleX(-1) rotate(-3deg)}
+.kucing.is-photo.is-flip .kucing-art.kucing-figure{transform:scaleX(-1)}
+.kucing.is-photo.is-walk .kucing-photo,.kucing.is-photo.is-walk .kucing-eyes{animation:kucing-walk .3s ease-in-out infinite}
+.kucing.is-photo.is-purring .kucing-photo,.kucing.is-photo.is-purring .kucing-eyes{animation:kucing-purr .09s linear infinite}

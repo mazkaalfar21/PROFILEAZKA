@@ -16,6 +16,8 @@ export const scrollState = {
   // once it has rebuilt and scrolled there (src/main.jsx).
   pendingAnchor: null,
   settle: null,
+  // The Rumah object a case study was opened from, reopened on the way back.
+  openObject: null,
 
   // Hero stage. The frame loop writes these; every hero component reads them,
   // so the bubble, the props orbiting it and the parallax layers all agree on

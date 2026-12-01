@@ -1,0 +1,83 @@
+/* ───────── Dunia gaib: the 3D visit (src/gaib/) ───────── */
+html.is-gaib3d,html.is-gaib3d body{overflow:hidden;height:100%;overscroll-behavior:none}
+.gaib{position:fixed;inset:0;background:#05040a;color:var(--kapur)}
+.gaib-stage{position:absolute;inset:0}
+.gaib-canvas{position:absolute!important;inset:0;touch-action:none}
+.gaib-ui{position:absolute;inset:0;pointer-events:none;z-index:5}
+.gaib-ui>*{pointer-events:auto}
+
+/* Top bar: wordmark, chapters, tools. */
+.gaib-top{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:22px clamp(16px,3vw,36px);background:linear-gradient(rgba(5,4,10,.6),transparent);pointer-events:none}
+.gaib-top>*{pointer-events:auto}
+.gaib-wordmark{font-family:Archivo,sans-serif;font-stretch:expanded;font-weight:800;font-size:20px;letter-spacing:-.02em}
+.gaib-bab{display:flex;gap:4px;padding:4px;border-radius:40px;background:rgba(20,10,8,.6);border:1px solid rgba(247,242,236,.1);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.gaib-bab button{padding:7px 14px;border:0;border-radius:30px;background:none;color:#cdb9b0;font-size:12px;cursor:pointer;transition:background .25s ease,color .25s ease}
+.gaib-bab button:hover{color:var(--kapur)}
+.gaib-bab button[aria-current="true"]{background:var(--kapur);color:var(--arang)}
+.gaib-tools{display:flex;gap:16px}
+.gaib-tools button{padding:0 0 2px;border:0;border-bottom:1px solid rgba(247,242,236,.25);background:none;color:#cdb9b0;font-size:12px;cursor:pointer}
+.gaib-tools button:hover{color:var(--kunyit);border-color:var(--kunyit)}
+
+/* Outside: the title and the knock. */
+.gaib-title{position:absolute;left:clamp(20px,6vw,90px);top:clamp(96px,16vh,170px);max-width:560px;animation:gaib-rise 1.4s var(--ease-out) .2s both}
+.gaib-title h1{margin:0;font-family:Archivo,sans-serif;font-stretch:expanded;font-weight:800;font-size:clamp(44px,6vw,96px);line-height:.92;letter-spacing:-.04em;text-shadow:0 4px 40px rgba(0,0,0,.6)}
+.gaib-title p{margin:22px 0 30px;max-width:36ch;font-family:Bitter,serif;font-size:clamp(15px,1.3vw,18px);line-height:1.6;color:#e2d2c8;text-shadow:0 2px 20px rgba(0,0,0,.8)}
+.gaib-knock{padding:15px 28px;border:0;border-radius:40px;background:var(--kunyit);color:var(--arang);font-size:15px;font-weight:500;cursor:pointer;transition:background .25s ease,transform .25s ease}
+.gaib-knock:hover{background:#f0c65e;transform:translateY(-2px)}
+@keyframes gaib-rise{from{opacity:0;translate:0 24px}}
+
+/* Dialogue. */
+.gaib-dialog{position:absolute;left:clamp(16px,3vw,36px);bottom:clamp(16px,4vh,36px);width:min(520px,calc(100% - 32px));padding:18px 20px 18px;border-radius:18px;background:rgba(16,8,6,.86);border:1px solid rgba(232,179,60,.22);box-shadow:0 20px 60px rgba(0,0,0,.45);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);animation:gaib-rise .5s var(--ease-out) both}
+.gaib-dialog.is-dukun{border-color:rgba(224,90,78,.4)}
+.gaib-speaker{margin:0 0 8px;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--kunyit)}
+.gaib-dialog.is-dukun .gaib-speaker{color:var(--sirih)}
+.gaib-text{margin:0;min-height:3.1em;font-family:Bitter,serif;font-size:clamp(15px,1.2vw,17px);line-height:1.55;color:var(--kapur)}
+.gaib-note{margin:10px 0 0;font-size:11px;letter-spacing:.08em;color:var(--asap)}
+.gaib-note::before{content:"Ilmu di baliknya · ";color:#cdb9b0}
+.gaib-choices{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.gaib-choices button{padding:9px 16px;border-radius:30px;border:1px solid rgba(247,242,236,.22);background:rgba(247,242,236,.04);color:var(--kapur);font-size:13px;cursor:pointer;transition:border-color .2s ease,background .2s ease}
+.gaib-choices button:hover{border-color:var(--kunyit);background:rgba(232,179,60,.1)}
+.gaib-choices button.is-main{background:var(--kunyit);border-color:var(--kunyit);color:var(--arang)}
+.gaib-choices button.is-main:hover{background:#f0c65e}
+.gaib-mantra{display:flex;gap:8px;margin-top:16px}
+.gaib-mantra input{flex:1;min-width:0;padding:10px 14px;border-radius:30px;border:1px solid rgba(232,179,60,.4);background:rgba(0,0,0,.3);color:var(--kapur);font-size:15px;outline:none}
+.gaib-mantra input:focus{border-color:var(--kunyit)}
+.gaib-mantra button{padding:9px 16px;border-radius:30px;border:0;background:var(--kunyit);color:var(--arang);font-size:13px;cursor:pointer}
+.gaib-mantra button.is-ghost{background:none;border:1px solid rgba(247,242,236,.22);color:var(--kapur)}
+.gaib-hint{position:absolute;right:clamp(16px,3vw,36px);bottom:clamp(16px,4vh,36px);margin:0;padding:8px 14px;border-radius:30px;background:rgba(16,8,6,.7);font-size:11px;letter-spacing:.08em;color:#cdb9b0;pointer-events:none}
+
+/* Credits for CC-BY models, small in the corner. */
+.gaib-kredit{position:absolute;right:clamp(16px,3vw,36px);top:64px;margin:0;display:grid;gap:2px;justify-items:end;font-size:10px;letter-spacing:.04em}
+.gaib-kredit a{color:rgba(205,185,176,.6);border-bottom:1px solid transparent}
+.gaib-kredit a:hover{color:var(--kunyit);border-color:currentColor}
+@media(max-width:700px){.gaib-kredit{top:auto;bottom:150px;right:12px}}
+
+/* Labels and the floating screen inside the 3D scene (drei <Html>). */
+.gaib-tag{padding:6px 12px;border-radius:20px;background:rgba(16,8,6,.88);border:1px solid rgba(232,179,60,.35);color:var(--kapur);font-family:Inter,sans-serif;font-size:12px;white-space:nowrap;pointer-events:none;transform:translateY(-6px)}
+.gaib-screen-card{width:560px;border-radius:14px;overflow:hidden;background:#110a08;border:1px solid rgba(232,179,60,.35);box-shadow:0 0 80px rgba(243,179,80,.35)}
+.gaib-screen-media{width:100%;aspect-ratio:16/10}
+.gaib-screen-meta{position:relative;display:grid;gap:4px;padding:14px 18px;font-family:Inter,sans-serif;color:var(--kapur)}
+.gaib-screen-meta span{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--kunyit)}
+.gaib-screen-meta strong{font-family:Archivo,sans-serif;font-stretch:expanded;font-weight:800;font-size:26px;letter-spacing:-.02em}
+.gaib-screen-meta a{justify-self:start;margin-top:6px;font-size:13px;border-bottom:1px solid currentColor}
+.gaib-screen-meta button{position:absolute;top:10px;right:12px;width:30px;height:30px;border-radius:50%;border:1px solid rgba(247,242,236,.25);background:none;color:var(--kapur);font-size:16px;cursor:pointer}
+
+/* The light version's header over the 2.5D room. */
+.gaib-ringan-head{position:absolute;z-index:7;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:22px clamp(20px,6.2vw,110px);pointer-events:none}
+.gaib-ringan-head>*{pointer-events:auto}
+.gaib-ringan-head .text-link{background:none;border-top:0;border-left:0;border-right:0;cursor:pointer;font-size:13px}
+
+@media(max-width:700px){
+ .gaib-top{flex-wrap:wrap;padding:16px}
+ .gaib-wordmark{display:none}
+ .gaib-bab{order:1}
+ .gaib-tools{gap:12px}
+ .gaib-dialog{left:12px;right:12px;width:auto;bottom:84px;padding:14px 16px}
+ .gaib-choices button{padding:8px 13px;font-size:12px}
+ .gaib-hint{display:none}
+ .gaib-title{top:120px;left:20px;right:20px}
+ .gaib-screen-card{width:420px}
+}
+@media(prefers-reduced-motion:reduce){
+ .gaib-title,.gaib-dialog{animation:none}
+}

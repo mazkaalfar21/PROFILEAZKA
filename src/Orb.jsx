@@ -46,7 +46,8 @@ export default function Orb({ nyata, onCross }) {
       let best = Infinity;
       for (const d of document.querySelectorAll(".orb-dock")) {
         const r = d.getBoundingClientRect();
-        if (!r.width) continue;
+        // A heading the Rumah has faded out for an open panel is no dock.
+        if (!r.width || d.closest(".rumah.is-open")) continue;
         const cy = r.top + r.height * 0.5;
         if (cy < vh * 0.1 || cy > vh * 0.86) continue;
         const score = Math.abs(cy - vh * 0.45);
@@ -67,7 +68,7 @@ export default function Orb({ nyata, onCross }) {
       // In GAIB the ball waits until the sections cover the 3D hero.
       let to = 1;
       if (!nyata) {
-        const list = document.getElementById("projects");
+        const list = document.getElementById("rumah") || document.getElementById("projects");
         to = list && list.getBoundingClientRect().top < vh * 0.55 ? 1 : 0;
       }
       const k = reduced || first ? 1 : 1 - Math.exp(-(dt / 1000) * 5.5);

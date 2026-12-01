@@ -38,8 +38,8 @@ export function applyDunia(value) {
 }
 
 // The section the reader is looking at, and how far into it they are, so the
-// other world can open on the same spot. The two worlds share every section
-// below the hero, so the offset carries over exactly.
+// other world can open on the same spot. Below the hero the worlds differ
+// (NYATA has the sections, GAIB the Rumah); Home maps one onto the other.
 export function captureAnchor() {
   for (const s of document.querySelectorAll("main section[id]")) {
     const r = s.getBoundingClientRect();
