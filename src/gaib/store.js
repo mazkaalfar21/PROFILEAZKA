@@ -18,6 +18,8 @@ export const gaib = {
   dukun: { pose: "duduk", cast: 0 }, // duduk | bicara | sihir
   cat: { x: 0.35, z: -1.5, heading: Math.PI, petting: false, sit: 1 },
   ball: null, // { pos: Vector3, vel: Vector3, rest: bool }
+  racik: null, // a brew bursting into its wujud: { wujud, t0 } (Racik.jsx)
+  levitate: 0, // Ilmu melayang: 0 grounded → 1 everything in the dukun's room afloat
 };
 
 if (import.meta.env.DEV) window.__gaib = gaib;

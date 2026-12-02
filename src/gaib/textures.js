@@ -23,7 +23,7 @@ function canvasTex(key, size, draw, { repeat = [1, 1], color = true } = {}) {
 // A tiny seeded random, so every load paints the same grain.
 function rng(seed) {
   let s = seed >>> 0;
-  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+  return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
 }
 
 export const woodFloor = (repeat = [3, 3]) =>
@@ -204,6 +204,79 @@ export const glow = () =>
       grad.addColorStop(1, "rgba(224,90,78,0)");
       g.fillStyle = grad;
       g.fillRect(0, 0, n, n);
+    },
+    { color: false },
+  );
+
+// Carved stone for the relief in the dukun's room: grain, and wavy strata
+// running across it like the lines on a carved mountain. Tiles sideways.
+export const batu = () =>
+  canvasTex("batu", 512, (g, n) => {
+    const r = rng(31);
+    g.fillStyle = "#8a8480";
+    g.fillRect(0, 0, n, n);
+    const img = g.getImageData(0, 0, n, n);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = (r() - 0.5) * 34;
+      img.data[i] += v;
+      img.data[i + 1] += v;
+      img.data[i + 2] += v;
+    }
+    g.putImageData(img, 0, 0);
+    for (let i = 0; i < 80; i++) {
+      const y0 = r() * n,
+        amp = 3 + r() * 12,
+        f = ((1 + Math.floor(r() * 3)) * Math.PI * 2) / n,
+        ph = r() * 6.28;
+      g.strokeStyle = r() < 0.6 ? `rgba(30,22,20,${0.25 + r() * 0.4})` : `rgba(235,225,215,${0.12 + r() * 0.22})`;
+      g.lineWidth = 0.6 + r() * 1.8;
+      g.beginPath();
+      for (let x = 0; x <= n; x += 4) {
+        const y = y0 + Math.sin(x * f + ph) * amp + Math.sin(x * f * 3 + ph * 2) * amp * 0.3;
+        if (x) g.lineTo(x, y);
+        else g.moveTo(x, y);
+      }
+      g.stroke();
+    }
+  });
+
+// A puff of smoke: billowy value noise (four octaves) inside a soft round
+// edge, white on clear, so its alpha is the smoke's density.
+export const asap = () =>
+  canvasTex(
+    "asap",
+    128,
+    (g, n) => {
+      const r = rng(7);
+      const octaves = [4, 8, 16, 32].map((f) => ({ f, v: Array.from({ length: f * f }, r) }));
+      const at = ({ f, v }, x, y) => {
+        const fx = x * f,
+          fy = y * f;
+        const i = Math.floor(fx),
+          j = Math.floor(fy);
+        const u = fx - i,
+          w = fy - j;
+        const su = u * u * (3 - 2 * u),
+          sw = w * w * (3 - 2 * w);
+        const p = (a, b) => v[(((b % f) + f) % f) * f + (((a % f) + f) % f)];
+        return (p(i, j) * (1 - su) + p(i + 1, j) * su) * (1 - sw) + (p(i, j + 1) * (1 - su) + p(i + 1, j + 1) * su) * sw;
+      };
+      const img = g.createImageData(n, n);
+      for (let y = 0; y < n; y++)
+        for (let x = 0; x < n; x++) {
+          const ux = x / n,
+            uy = y / n;
+          let fbm = 0,
+            amp = 0.5;
+          for (const o of octaves) ((fbm += at(o, ux, uy) * amp), (amp *= 0.5));
+          const d = Math.hypot(ux - 0.5, uy - 0.5) * 2;
+          const edge = Math.max(0, 1 - d * d);
+          const a = Math.min(1, Math.max(0, (fbm - 0.22) * 1.9) * edge * edge * 1.15);
+          const k = (y * n + x) * 4;
+          img.data[k] = img.data[k + 1] = img.data[k + 2] = 255;
+          img.data[k + 3] = a * 255;
+        }
+      g.putImageData(img, 0, 0);
     },
     { color: false },
   );

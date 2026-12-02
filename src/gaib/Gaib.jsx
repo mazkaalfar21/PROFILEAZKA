@@ -9,12 +9,14 @@ import Rumah, { Kitab, Lemari, Lilin, openRoom, RoomPanel, roomTarget } from "..
 import { loadSound, purr, saveSound } from "../Kucing";
 import { SiteFooter } from "../sections";
 import Overlay from "./Overlay";
-import { NODES } from "./nav";
+import { KUALI, NODES } from "./nav";
 import { OBJECT_STAGE, STAGES } from "./tour";
 import { gaib } from "./store";
 import { BAHAN } from "./House";
+import { RACIK, wujudFor } from "./Racik";
+import * as bunyi from "./suara";
 import { CAT_GLB } from "./CatGlb";
-import { DUKUN_GLB, SPELL } from "./DukunGlb";
+import { DUKUN_GLB, SPELL, spellEnd } from "./DukunGlb";
 import { asset } from "../asset";
 import "./gaib.css";
 
@@ -140,7 +142,7 @@ function Gaib3D({ items, profile, onCross, onLight, onFail }) {
     gaib.follow = false;
     gaib.dukun.spell = null;
     gaib.dukun.pose = "duduk";
-    const node = s.stage === "luar" ? "kuali" : STAGES[s.stage].cat?.to || "tengah";
+    const node = s.stage === "luar" ? "mejaKanan" : STAGES[s.stage].cat?.to || "tengah";
     [gaib.cat.x, gaib.cat.z] = NODES[node];
     // Resuming inside: the cat already faces the camera.
     const [cx, , cz] = STAGES[s.stage].cam[0];
@@ -158,7 +160,6 @@ function Gaib3D({ items, profile, onCross, onLight, onFail }) {
   const [ramuan, setRamuan] = useState(null); // ingredients so far, or null
   const [mantra, setMantra] = useState(false);
   const [spell, setSpell] = useState(null);
-  const [screen, setScreen] = useState(null);
   const [sound, setSound] = useState(loadSound);
   const [petting, setPetting] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -173,7 +174,6 @@ function Gaib3D({ items, profile, onCross, onLight, onFail }) {
   const credits = [models.includes("kucing") && CAT_GLB.credit, models.includes("dukun") && DUKUN_GLB.credit].filter(Boolean);
   const cat = useRef();
   const mood = useRef(-1);
-  const pusakaTurn = useRef(0);
   const timers = useRef([]);
   const later = (fn, ms) => timers.current.push(setTimeout(fn, ms));
 
@@ -192,6 +192,7 @@ function Gaib3D({ items, profile, onCross, onLight, onFail }) {
       document.documentElement.classList.remove("is-gaib3d");
       timers.current.forEach(clearTimeout);
       purr(false);
+      bunyi.senyap();
       document.body.style.cursor = "";
     };
   }, []);
@@ -204,8 +205,9 @@ function Gaib3D({ items, profile, onCross, onLight, onFail }) {
       if (stage !== "masuk") sessionStorage.setItem(SAVE_KEY, stage);
     } catch {}
   }, [stage]);
+  useEffect(() => bunyi.setSuara(sound), [sound]);
 
-  const say = (speaker, text, note) => setLine({ speaker, text, note });
+  const say =(speaker, text, note) => setLine({ speaker, text, note });
 
   const go = (next) => {
     if (!STAGES[next] || next === stageRef.current) return;
@@ -213,6 +215,7 @@ function Gaib3D({ items, profile, onCross, onLight, onFail }) {
     setLine(null);
     setRamuan(null);
     setMantra(false);
+    bunyi.senyap();
     if (next === "masuk") gaib.door = 1;
     if (next === "luar") later(() => stageRef.current === "luar" && (gaib.door = 0), 2600);
     else gaib.door = 1;
@@ -221,7 +224,8 @@ function Gaib3D({ items, profile, onCross, onLight, onFail }) {
       gaib.dukun.pose = "bicara";
       later(() => stageRef.current === "ruangDukun" && gaib.dukun.pose === "bicara" && (gaib.dukun.pose = "duduk"), 3200);
     } else {
-      setScreen(null);
+      gsap.killTweensOf(gaib, "levitate");
+      gaib.levitate = 0;
       gaib.dukun.pose = "duduk";
       if (from === "ruangDukun") later(() => stageRef.current !== "ruangDukun" && (gaib.curtain = 0), 2400);
     }
@@ -263,31 +267,40 @@ function Gaib3D({ items, profile, onCross, onLight, onFail }) {
   };
 
   // A spell is a performance (SPELL in DukunGlb.jsx): he gathers and charges
-  // while murmuring, and what the spell does happens at the release.
+  // while murmuring, and what the spell does happens at the release. A spell
+  // whose magic outlasts his gesture keeps the next one waiting (`until`, s).
   const busy = useRef(false);
-  const castSpell = (kind, onRelease) => {
+  const castSpell = (kind, onRelease, until = 0) => {
+    const end = spellEnd(kind);
     if (busy.current) return;
     busy.current = true;
     gaib.dukun.pose = "sihir";
     gaib.dukun.spell = { kind, t0: performance.now() / 1000 };
     say("dukun", c.rapalan[Math.floor(Math.random() * c.rapalan.length)]);
-    later(() => stageRef.current === "ruangDukun" && onRelease(), SPELL.charge * 1000);
+    bunyi.rapal(SPELL.charge);
     later(() => {
-      busy.current = false;
-      if (stageRef.current === "ruangDukun") gaib.dukun.pose = "duduk";
-    }, SPELL.end * 1000);
+      if (stageRef.current !== "ruangDukun") return;
+      bunyi.ilmu(kind);
+      onRelease();
+    }, SPELL.charge * 1000);
+    later(() => stageRef.current === "ruangDukun" && gaib.dukun.pose === "sihir" && (gaib.dukun.pose = "duduk"), end * 1000);
+    later(() => (busy.current = false), Math.max(until, end) * 1000);
   };
+  const ilmu = (kind, until) => castSpell(kind, () => say("dukun", c[kind].teks, c[kind].teknik), until);
 
   const addBahan = (id) => {
     const list = [...(ramuan || []), id];
     const b = BAHAN.find((x) => x.id === id);
     const i = BAHAN.indexOf(b);
     gaib.drops.push({
-      from: new THREE.Vector3(4.72, (i < 3 ? 1.03 : 1.53) + 0.2, -4.6 + ((i % 3) - 1) * 0.5),
-      to: new THREE.Vector3(2.25, 0.66, -4.55),
+      from: new THREE.Vector3(4.72, (i < 3 ? 1.03 : 1.53) + 0.2, KUALI[1] + ((i % 3) - 1) * 0.5),
+      to: new THREE.Vector3(KUALI[0], 0.66, KUALI[1]),
       t: 0,
       color: b.color,
     });
+    // the sounds keep to the pot: none once the visitor has walked on
+    const dengar = (fn, ms) => later(() => stageRef.current === "kuali" && fn(), ms);
+    dengar(bunyi.plung, 680);
     later(() => {
       const col = new THREE.Color(b.color);
       if (list.length === 1) gaib.kuali.color.copy(col);
@@ -296,14 +309,26 @@ function Gaib3D({ items, profile, onCross, onLight, onFail }) {
     }, 650);
     if (list.length < 2) {
       setRamuan(list);
+      dengar(() => bunyi.gelembung(0.45), 700);
       say("kucing", c.ramuan.satu(c.label.bahan[id]));
       return;
     }
+    // The second drop: the kuali boils hard, bursts in smoke, and the brew's
+    // wujud comes out of it (Racik.jsx); the cat names it once it shows.
     const key = [...list].sort().join("+");
     const text = c.ramuan.resep[key] || c.ramuan.gagal;
     setRamuan([]);
-    later(() => say("kucing", text), 700);
-    later(() => (gaib.kuali.boil = 0.3), 3500);
+    const wujud = wujudFor(key);
+    gaib.racik = { wujud, t0: performance.now() / 1000 };
+    later(() => (gaib.kuali.boil = 1), 650);
+    dengar(() => bunyi.gelembung(1), 700);
+    dengar(bunyi.letup, RACIK.pop * 1000);
+    if (wujud === "asap") dengar(bunyi.gagal, RACIK.pop * 1000 + 60);
+    else dengar(() => bunyi.muncul(wujud), RACIK.show * 1000 + 80);
+    if (wujud !== "asap" && wujud !== "hantu") dengar(bunyi.hilang, RACIK.gone * 1000);
+    dengar(() => bunyi.gelembung(0), (RACIK.gone - 1) * 1000);
+    later(() => say("kucing", text), (RACIK.show + 0.6) * 1000);
+    later(() => (gaib.kuali.boil = 0.3), (RACIK.gone - 1) * 1000);
   };
 
   const action = (id) => {
@@ -332,15 +357,22 @@ function Gaib3D({ items, profile, onCross, onLight, onFail }) {
       case "mantra":
         setMantra(true);
         return say("dukun", c.mantra.tanya);
-      case "pusaka": {
+      case "petir":
+        return ilmu("petir");
+      case "khodam":
+        return ilmu("khodam", SPELL.charge + 5.8);
+      case "melayang":
         if (busy.current) return;
-        const i = pusakaTurn.current++ % items.length;
-        setScreen(null);
-        return castSpell("pusaka", () => {
-          setScreen({ item: items[i], index: i });
-          say("dukun", c.pusaka.hasil(items[i].name), c.pusaka.teknik);
-        });
-      }
+        // up, a while afloat, and gently down again
+        castSpell("melayang", () => {
+          say("dukun", c.melayang.teks, c.melayang.teknik);
+          gsap.killTweensOf(gaib, "levitate");
+          gsap
+            .timeline()
+            .to(gaib, { levitate: 1, duration: 1.4, ease: "power2.out" })
+            .to(gaib, { levitate: 0, duration: 1.3, ease: "power2.inOut" }, "+=2.6");
+        }, SPELL.charge + 5.4);
+        return;
       case "suasana": {
         if (busy.current) return;
         mood.current = (mood.current + 1) % c.suasana.length;
@@ -372,11 +404,12 @@ function Gaib3D({ items, profile, onCross, onLight, onFail }) {
       }
       case "selesai":
         setRamuan(null);
+        bunyi.gelembung(0);
         return setLine(null);
     }
   };
 
-  const choose = (target) => (target.startsWith("@") ? action(target.slice(1)) : go(target));
+  const choose = (target) => (target.startsWith("@bahan:") ? pick(target.slice(1)) : target.startsWith("@") ? action(target.slice(1)) : go(target));
 
   const pick = (id) => {
     if (id.startsWith("pusaka:")) return openPanel("lemari", id.slice(7));
@@ -406,8 +439,10 @@ function Gaib3D({ items, profile, onCross, onLight, onFail }) {
     });
 
   const opened = stage === "lemari" && lemariOpen;
+  // While brewing, each ingredient not yet in the pot is a choice too, so the
+  // shelf works from the keyboard as well as by clicking the bottles.
   const choices = ramuan
-    ? [["selesai", "@selesai"]]
+    ? [...BAHAN.filter((b) => !ramuan.includes(b.id)).map((b) => [b.id, "@bahan:" + b.id, c.label.bahan[b.id]]), ["selesai", "@selesai"]]
     : opened
       ? [["semua", "@semuaPusaka"], ["tutup", "@tutupLemari"], ["lanjut", "kitab"]]
       : STAGES[stage].choices || [];
@@ -432,9 +467,6 @@ function Gaib3D({ items, profile, onCross, onLight, onFail }) {
               onBallRest={onBallRest}
               ramuan={!!ramuan}
               spell={spell}
-              screen={stage === "ruangDukun" ? screen : null}
-              screenCta={c.pusaka.cta}
-              onScreenClose={() => setScreen(null)}
               onFail={() => setFailed(true)}
               onReady={() => state.settle?.()}
               models={models}

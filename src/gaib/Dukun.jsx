@@ -1,14 +1,13 @@
-import React, { Suspense, useMemo, useRef, useState } from "react";
+import React, { Suspense, useRef, useState } from "react";
 import DukunGlb from "./DukunGlb";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { gaib } from "./store";
 import { batik, glow } from "./textures";
 
-// Mbah Dukun. With the real model (public/gaib/dukun.glb, see DukunGlb.jsx)
-// he sits on an amben, the low wooden bench of a Javanese house, set to the
-// height his sitting clip needs. Without it, the stand-in below: seated
-// cross-legged on his mat. Three poses, read from
+// Mbah Dukun, seated bersila on a cushion on the floor of his room: the real
+// model (public/gaib/dukun.glb, see DukunGlb.jsx) or, without it, the
+// stand-in below. Three poses, read from
 // gaib.dukun.pose: duduk (breathing, hands on knees), bicara (a hand that
 // talks, a nodding head), sihir (both arms raised, hands alight). The real
 // avatar will map the same poses onto its Sitting Idle / Sitting Talking /
@@ -39,42 +38,43 @@ function Arm({ side, armRef }) {
   );
 }
 
-function Amben({ seat }) {
-  const top = useMemo(() => batik([1.2, 0.7], "#4a1a12"), []);
-  const h = Math.max(0.2, seat);
+// His seat on the floor: a thick cushion of dark maroon cloth.
+export const HIPS = 0.2; // the hips' height once he sits on it, metres
+function Bantal() {
   return (
-    <group position={[0, 0, -0.08]}>
-      <mesh position-y={h - 0.03}>
-        <boxGeometry args={[1.35, 0.06, 0.75]} />
-        <meshStandardMaterial color="#3b1f12" roughness={0.8} />
+    <group position={[0, 0, -0.02]}>
+      <mesh position-y={0.05} scale={[1, 0.32, 0.86]}>
+        <sphereGeometry args={[0.36, 24, 12]} />
+        <meshStandardMaterial color="#3a0a0d" roughness={0.9} />
       </mesh>
-      <mesh position-y={h + 0.002} rotation-x={-Math.PI / 2}>
-        <planeGeometry args={[1.25, 0.66]} />
-        <meshStandardMaterial map={top} roughness={0.95} />
-      </mesh>
-      {[
-        [-0.6, -0.3],
-        [0.6, -0.3],
-        [-0.6, 0.3],
-        [0.6, 0.3],
-      ].map(([x, z]) => (
-        <mesh key={x + "" + z} position={[x, (h - 0.06) / 2, z]}>
-          <boxGeometry args={[0.07, h - 0.06, 0.07]} />
-          <meshStandardMaterial color="#2b140b" roughness={0.85} />
-        </mesh>
-      ))}
+      {[-1, 1].flatMap((sx) =>
+        [-1, 1].map((sz) => (
+          <mesh key={sx + "" + sz} position={[sx * 0.3, 0.05, sz * 0.24]}>
+            <sphereGeometry args={[0.025, 8, 6]} />
+            <meshStandardMaterial color="#c99a3d" roughness={0.6} />
+          </mesh>
+        )),
+      )}
     </group>
   );
 }
 
-// Seated on his amben, the real model; until it has said where its hips sit,
-// the bench waits.
+// The real model sits on its cushion, its hips brought down to HIPS once it
+// has said where the clip puts them (DukunGlb lays the crossed legs over).
+// Ilmu melayang lifts him off it, still cross-legged.
+const lift = (t) => (gaib.levitate || 0) * (0.38 + Math.sin(t * 1.3) * 0.04);
 function DukunModel() {
   const [seat, setSeat] = useState(null);
+  const up = useRef();
+  useFrame(({ clock }) => up.current && (up.current.position.y = lift(clock.elapsedTime)));
   return (
     <group position={[0, 0, -11.55]}>
-      {seat !== null && <Amben seat={seat.y - 0.09} />}
-      <DukunGlb onSeat={(y, z) => setSeat({ y, z })} />
+      <Bantal />
+      <group ref={up}>
+        <group position-y={seat ? HIPS - seat.y : 0} visible={!!seat}>
+          <DukunGlb onSeat={(y, z) => setSeat({ y, z })} />
+        </group>
+      </group>
     </group>
   );
 }
@@ -100,7 +100,7 @@ function DukunFigure() {
     const pose = gaib.dukun.pose;
     const cast = (gaib.dukun.cast = damp(gaib.dukun.cast, pose === "sihir" ? 1 : 0, 3, dt));
     const talk = pose === "bicara" ? 1 : 0;
-    body.current.position.y = Math.sin(t * 1.6) * 0.006;
+    body.current.position.y = Math.sin(t * 1.6) * 0.006 + lift(t);
     body.current.rotation.x = -cast * 0.08;
     head.current.rotation.x = damp(head.current.rotation.x, talk * Math.sin(t * 5) * 0.08 - cast * 0.2, 6, dt);
     head.current.rotation.y = damp(head.current.rotation.y, talk * Math.sin(t * 1.3) * 0.15, 4, dt);

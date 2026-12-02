@@ -35,17 +35,18 @@ export const STAGES = {
     choices: [["buka", "@lemari"], ["lanjut", "kitab"]],
   },
   kitab: {
-    cam: [[-0.5, 1.45, -1.35], [-1.8, 0.55, -3.2]],
+    // the low table between the pillars, from its front right
+    cam: [[0.85, 1.5, -2.3], [-0.2, 0.5, -4.15]],
     room: "tamu",
     speaker: "kucing",
-    cat: { to: "meja", face: [-1.8, -3.2] },
+    cat: { to: "meja", face: [0, -4.2] },
     choices: [["baca", "@kitab"], ["lanjut", "kuali"]],
   },
   kuali: {
-    cam: [[0.5, 1.75, -2.4], [2.3, 0.6, -4.6]],
+    cam: [[0.9, 1.7, -3.5], [2.9, 0.7, -5.9]],
     room: "tamu",
     speaker: "kucing",
-    cat: { to: "kuali", face: [2.2, -4.5] },
+    cat: { to: "kuali", face: [2.7, -6.0] },
     choices: [["racik", "@ramuan"], ["lanjut", "cermin"]],
   },
   cermin: {
@@ -56,22 +57,25 @@ export const STAGES = {
     choices: [["tembus", "@cermin"], ["lanjut", "tanya"]],
   },
   tanya: {
-    cam: [[0, 1.5, -4.4], [0, 1.25, -8]],
+    cam: [[0, 1.5, -5.2], [0, 1.25, -8]],
     room: "tamu",
     speaker: "kucing",
     cat: { to: "tirai", face: "camera" },
     choices: [["mau", "ruangDukun"], ["nanti", "bebas"]],
   },
   ruangDukun: {
-    cam: [[0, 1.15, -9.0], [0, 0.85, -11.55]],
+    // from the doorway, the lens a little wider, to take in the whole tall
+    // relief wall with him sitting at its foot
+    cam: [[0, 1.2, -8.3], [0, 1.3, -12.9]],
+    wide: 8,
     room: "dukun",
     speaker: "dukun",
     cat: { to: "dukun", face: [0, -11.6] },
-    choices: [["mantra", "@mantra"], ["pusaka", "@pusaka"], ["suasana", "@suasana"], ["panggil", "@lilin"], ["keluar", "bebas"]],
+    choices: [["mantra", "@mantra"], ["petir", "@petir"], ["melayang", "@melayang"], ["khodam", "@khodam"], ["suasana", "@suasana"], ["panggil", "@lilin"], ["keluar", "bebas"]],
   },
   bebas: {
     // Free roaming the front room: everything can be touched.
-    cam: [[0.2, 2.35, -0.3], [0, 0.55, -4.8]],
+    cam: [[0, 2.35, -0.3], [0, 0.55, -4.6]],
     room: "tamu",
     speaker: "kucing",
     cat: { to: "tengah", face: "camera" },
@@ -97,5 +101,12 @@ export function camFor(stage, aspect) {
   const pos = v(p),
     target = v(t);
   if (aspect < 1 && stage === "luar") pos.sub(target).multiplyScalar(1.3).add(target);
+  // In the dukun's room the dialog covers the lower half of a tall screen, so
+  // the camera crouches and looks down to keep him and what lies before him
+  // above it, the relief rising behind.
+  if (aspect < 1 && stage === "ruangDukun") {
+    pos.y -= 0.4;
+    target.y -= 1.28;
+  }
   return { pos, target };
 }

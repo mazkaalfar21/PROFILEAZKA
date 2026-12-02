@@ -1,9 +1,6 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Html } from "@react-three/drei";
 import * as THREE from "three";
-import ProjectMedia from "../ProjectMedia";
-import { projectHref, rememberScroll } from "../router";
 import { gaib } from "./store";
 import { glow, rajah } from "./textures";
 import { SPELL } from "./DukunGlb";
@@ -139,48 +136,6 @@ export function Mantra({ spell }) {
     </points>
   );
 }
-
-// Panggil pusaka: a floating screen materialises above the sesajen and plays
-// the project's trailer.
-export function PusakaScreen({ item, index, cta, onClose }) {
-  const ref = useRef();
-  const born = useRef(0);
-  useEffect(() => {
-    born.current = performance.now();
-  }, [item?.id]);
-  useFrame(({ clock }) => {
-    if (!ref.current) return;
-    const age = (performance.now() - born.current) / 1000;
-    const k = Math.min(1, age / 0.9);
-    const e = 1 - Math.pow(1 - k, 3);
-    ref.current.scale.setScalar(Math.max(0.001, e));
-    ref.current.position.y = 1.15 + Math.sin(clock.elapsedTime * 1.2) * 0.02;
-  });
-  if (!item) return null;
-  return (
-    // Beside the dukun, turned toward the guest, so it never hides his face.
-    <group ref={ref} position={[0.62, 1.15, -10.25]} rotation-y={-0.3}>
-      <Html transform distanceFactor={0.34} zIndexRange={[25, 0]} className="gaib-screen">
-        <div className="gaib-screen-card">
-          <div className="gaib-screen-media">
-            <ProjectMedia item={item} index={index} cta={cta} />
-          </div>
-          <div className="gaib-screen-meta">
-            <span>{item.pusaka ? `Pusaka · ${item.pusaka.name}` : "Pusaka"}</span>
-            <strong>{item.name}</strong>
-            <a href={projectHref(item.id)} onClick={rememberScroll}>
-              {cta} <span aria-hidden="true">→</span>
-            </a>
-            <button type="button" onClick={onClose}>
-              ×
-            </button>
-          </div>
-        </div>
-      </Html>
-    </group>
-  );
-}
-
 
 // ───────── The spell itself ─────────
 // Everything the dukun's spell does around him, timed to the beats of his

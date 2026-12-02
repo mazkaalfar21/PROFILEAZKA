@@ -4,6 +4,9 @@ import { Html, MeshReflectorMaterial, useTexture } from "@react-three/drei";
 import * as THREE from "three";
 import { gaib } from "./store";
 import { batik, blob, earth, gedek, glow, tiles, woodFloor } from "./textures";
+import { KITAB, KUALI, SAKA } from "./nav";
+import Sanggar from "./Sanggar";
+import Altar from "./Altar";
 
 // The dukun's house, built from code until real models arrive
 // (assets-src/gaib/README.md): a joglo on a night yard, its door, the front
@@ -240,6 +243,8 @@ function Fireflies({ count = 40 }) {
 }
 
 // ───────── The house shell ─────────
+// The front room's layout (SAKA, KITAB, KUALI) lives in nav.js, which the cat
+// walks by.
 function Walls() {
   const wall = (len) => gedek([len / 1.6, H / 1.6]);
   // The front wall leaves a 1.2 × 2.3 doorway at x = 0.
@@ -258,9 +263,9 @@ function Walls() {
       </mesh>
       <Box args={[W + 0.6, 0.2, D + 0.6]} position={[0, -0.1, -D / 2]} color="#2a1a12" />
       <Box args={[2.6, 0.1, 0.8]} position={[0, -0.15, 0.6]} color="#3a2a20" />
-      {/* ceiling */}
-      <mesh rotation-x={Math.PI / 2} position={[0, H, -D / 2]}>
-        <planeGeometry args={[W, D]} />
+      {/* ceiling over the front room (the dukun's room has its own, Sanggar.jsx) */}
+      <mesh rotation-x={Math.PI / 2} position={[0, H, -4]}>
+        <planeGeometry args={[W, 8]} />
         <meshStandardMaterial map={woodFloor([2, 3])} color="#7a5a48" roughness={0.9} />
       </mesh>
       {/* front wall with doorway */}
@@ -279,12 +284,13 @@ function Walls() {
       <Box args={[pside, H, T]} position={[-(pw / 2 + pside / 2), H / 2, -8]} map={wall(pside)} color="#b89878" />
       <Box args={[pside, H, T]} position={[pw / 2 + pside / 2, H / 2, -8]} map={wall(pside)} color="#b89878" />
       <Box args={[pw, H - 2.3, T]} position={[0, 2.3 + (H - 2.3) / 2, -8]} map={wall(pw)} color="#b89878" />
-      {/* saka guru: the four teak pillars */}
+      {/* saka guru: the four teak pillars stand on the corners of the
+          carpet (see SAKA), the primbon's low table between them */}
       {[
-        [-1.1, -2.4],
-        [1.1, -2.4],
-        [-1.1, -5.9],
-        [1.1, -5.9],
+        [-SAKA.x, SAKA.front],
+        [SAKA.x, SAKA.front],
+        [-SAKA.x, SAKA.back],
+        [SAKA.x, SAKA.back],
       ].map(([x, z], i) => (
         <group key={i} position={[x, 0, z]}>
           <Box args={[0.22, H, 0.22]} position-y={H / 2} color="#3b1f12" />
@@ -316,7 +322,7 @@ function Walls() {
       {[-1.1, 1.1].map((x) => (
         <group key={x} position={[x, 2.1, 0.2]}>
           <Box args={[0.16, 0.24, 0.16]} color="#2a1810" />
-          <Flame position-y={-0.04} scale={1.3} light={x < 0} />
+          <Flame position-y={-0.04} scale={1.3} light />
         </group>
       ))}
     </group>
@@ -467,7 +473,7 @@ function MejaKitab({ onPick, label, active }) {
     if (cover.current) cover.current.rotation.z = damp(cover.current.rotation.z, gaib.kitab * 2.9, 3, dt);
   });
   return (
-    <Hot id="kitab" label={label} onPick={onPick} position={[-1.8, 0, -3.2]} labelY={1.0} active={active}>
+    <Hot id="kitab" label={label} onPick={onPick} position={[KITAB[0], 0, KITAB[1]]} labelY={1.0} active={active}>
       <Shadow size={1.6} />
       <Box args={[1.3, 0.08, 0.75]} position-y={0.42} color="#4a2414" />
       {[
@@ -503,10 +509,64 @@ export const BAHAN = [
   { id: "mysql", color: "#3f7bd6" },
 ];
 
+// The tungku: a clay stove with the fire inside it, its mouth (local +z) open
+// in the lower wall, two sticks of firewood poking out; the kuali sits in its
+// rim, the whole of it on a flat hearth stone, so no fire touches the floor.
+const MOUTH = 1.0; // radians of the lower wall left open
+function Tungku({ facing }) {
+  const fire = useRef();
+  const light = useRef();
+  const clay = useMemo(() => new THREE.MeshStandardMaterial({ color: "#5e3422", roughness: 0.95, side: THREE.DoubleSide }), []);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    if (fire.current) fire.current.children.forEach((f, i) => f.scale.set(1, 1 + Math.sin(t * 9 + i * 2) * 0.25, 1));
+    if (light.current) light.current.intensity = 9 * (1 + Math.sin(t * 13) * 0.08 + Math.sin(t * 7.3) * 0.06);
+  });
+  return (
+    <group rotation-y={facing}>
+      <mesh position-y={0.015}>
+        <cylinderGeometry args={[0.64, 0.66, 0.03, 32]} />
+        <meshStandardMaterial color="#3a3430" roughness={0.9} />
+      </mesh>
+      <mesh position-y={0.17} material={clay}>
+        <cylinderGeometry args={[0.5, 0.54, 0.28, 32, 1, true, MOUTH / 2, Math.PI * 2 - MOUTH]} />
+      </mesh>
+      <mesh position-y={0.4} material={clay}>
+        <cylinderGeometry args={[0.46, 0.5, 0.18, 32, 1, true]} />
+      </mesh>
+      <mesh position-y={0.49} rotation-x={-Math.PI / 2} material={clay}>
+        <ringGeometry args={[0.39, 0.46, 32]} />
+      </mesh>
+      {/* the embers, the flames licking the pot, the firewood */}
+      <mesh position-y={0.035} rotation-x={-Math.PI / 2}>
+        <circleGeometry args={[0.42, 24]} />
+        <meshBasicMaterial color="#ff5a1a" toneMapped={false} />
+      </mesh>
+      <group ref={fire} position-y={0.04}>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <mesh key={i} position={[Math.cos(i * 1.3) * 0.13, 0.13, Math.sin(i * 1.3) * 0.13 + 0.04]}>
+            <coneGeometry args={[0.075, 0.27, 7]} />
+            <meshBasicMaterial color={i % 2 ? "#ff7a2a" : "#ffc04a"} toneMapped={false} />
+          </mesh>
+        ))}
+      </group>
+      {[-0.08, 0.08].map((x, i) => (
+        <mesh key={x} position={[x, 0.08, 0.33]} rotation={[Math.PI / 2 - 0.08, 0, i ? -0.12 : 0.12]}>
+          <cylinderGeometry args={[0.035, 0.04, 0.75, 8]} />
+          <meshStandardMaterial color="#3a2414" roughness={0.9} />
+        </mesh>
+      ))}
+      <sprite position={[0, 0.12, 0.56]} scale={0.45}>
+        <spriteMaterial map={glow()} color="#ff8a3a" transparent opacity={0.4} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+      </sprite>
+      <pointLight ref={light} position={[0, 0.18, 1.0]} color="#ff8a3a" intensity={9} distance={5} decay={2} />
+    </group>
+  );
+}
+
 function Kuali({ onPick, label, labels, ramuan, active }) {
   const liquid = useRef();
   const bubbles = useRef();
-  const fire = useRef();
   const drops = useRef();
   const lathe = useMemo(() => {
     const pts = [];
@@ -523,17 +583,16 @@ function Kuali({ onPick, label, labels, ramuan, active }) {
     if (liquid.current) {
       liquid.current.material.color.lerp(gaib.kuali.color, 1 - Math.exp(-dt * 2));
       liquid.current.material.emissive.copy(liquid.current.material.color).multiplyScalar(0.55 + gaib.kuali.boil * 0.5);
-      liquid.current.position.y = 0.62 + Math.sin(t * 3) * 0.004;
+      liquid.current.position.y = 0.64 + Math.sin(t * 3) * 0.004;
     }
     if (bubbles.current)
       bubbles.current.children.forEach((b, i) => {
         const [a, r, s] = seeds[i];
         const k = (t * (0.4 + gaib.kuali.boil) + s) % 1;
-        b.position.set(Math.cos(a) * r, 0.63 + k * 0.18, Math.sin(a) * r);
+        b.position.set(Math.cos(a) * r, 0.65 + k * 0.18, Math.sin(a) * r);
         b.scale.setScalar((1 - k) * 0.03 * (0.6 + gaib.kuali.boil));
         b.material.color.copy(liquid.current.material.color);
       });
-    if (fire.current) fire.current.children.forEach((f, i) => f.scale.set(1, 1 + Math.sin(t * 9 + i * 2) * 0.25, 1));
     // drops in flight from the shelf to the pot
     if (drops.current) {
       drops.current.children.forEach((m, i) => {
@@ -550,18 +609,14 @@ function Kuali({ onPick, label, labels, ramuan, active }) {
   });
   return (
     <group>
-      <Hot id="kuali" label={label} onPick={onPick} position={[2.25, 0, -4.55]} labelY={1.3} active={active && !ramuan}>
+      <Hot id="kuali" label={label} onPick={onPick} position={[KUALI[0], 0, KUALI[1]]} labelY={1.3} active={active && !ramuan}>
         <Shadow size={1.6} />
-        {[0, 1, 2].map((i) => (
-          <mesh key={i} position={[Math.cos((i * Math.PI * 2) / 3) * 0.42, 0.42, Math.sin((i * Math.PI * 2) / 3) * 0.42]} rotation={[Math.sin((i * Math.PI * 2) / 3) * 0.25, 0, -Math.cos((i * Math.PI * 2) / 3) * 0.25]}>
-            <cylinderGeometry args={[0.02, 0.025, 0.9, 6]} />
-            <meshStandardMaterial color="#1a1412" metalness={0.6} roughness={0.5} />
-          </mesh>
-        ))}
-        <mesh geometry={lathe} position-y={0.28}>
+        {/* its mouth toward the door, so the fire shows from the way in */}
+        <Tungku facing={Math.atan2(-KUALI[0], -0.5 - KUALI[1])} />
+        <mesh geometry={lathe} position-y={0.3}>
           <meshStandardMaterial color="#1b1715" metalness={0.75} roughness={0.45} side={THREE.DoubleSide} />
         </mesh>
-        <mesh ref={liquid} rotation-x={-Math.PI / 2} position-y={0.62}>
+        <mesh ref={liquid} rotation-x={-Math.PI / 2} position-y={0.64}>
           <circleGeometry args={[0.39, 28]} />
           <meshStandardMaterial color="#3a7a4a" emissive="#3a7a4a" roughness={0.3} />
         </mesh>
@@ -573,18 +628,9 @@ function Kuali({ onPick, label, labels, ramuan, active }) {
             </mesh>
           ))}
         </group>
-        <group ref={fire} position-y={0.08}>
-          {[0, 1, 2, 3].map((i) => (
-            <mesh key={i} position={[Math.cos(i * 1.6) * 0.1, 0.08, Math.sin(i * 1.6) * 0.1]}>
-              <coneGeometry args={[0.07, 0.24, 7]} />
-              <meshBasicMaterial color={i % 2 ? "#ff7a2a" : "#ffc04a"} toneMapped={false} />
-            </mesh>
-          ))}
-          <pointLight position-y={0.3} color="#ff8a3a" intensity={12} distance={5} decay={2} />
-        </group>
       </Hot>
       {/* ingredient shelf on the right wall */}
-      <group position={[4.72, 0, -4.6]} rotation-y={-Math.PI / 2}>
+      <group position={[4.72, 0, KUALI[1]]} rotation-y={-Math.PI / 2}>
         <Box args={[1.6, 0.05, 0.3]} position-y={1.0} color="#3b1f12" />
         <Box args={[1.6, 0.05, 0.3]} position-y={1.5} color="#3b1f12" />
         {BAHAN.map((b, i) => {
@@ -693,45 +739,10 @@ function Tirai({ onPick, label, active }) {
 
 // ───────── The dukun's room ─────────
 function RuangDukun() {
-  const candles = useMemo(
-    () =>
-      Array.from({ length: 9 }, (_, i) => {
-        const a = (i / 9) * Math.PI * 1.3 - Math.PI * 0.65;
-        return [Math.sin(a) * 1.5, Math.cos(a) * -0.9 - 11.4, 0.12 + (i % 3) * 0.05];
-      }),
-    [],
-  );
-  const mat = useMemo(() => batik([2, 1.5], "#3a1410"), []);
-  const cloth = useMemo(() => batik([1, 1], "#6a1c14"), []);
   return (
     <group>
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.006, -11.4]}>
-        <planeGeometry args={[2.6, 2]} />
-        <meshStandardMaterial map={mat} roughness={0.95} />
-      </mesh>
-      <mesh position={[0, 1.7, -12.9]}>
-        <planeGeometry args={[3, 2.2]} />
-        <meshStandardMaterial map={cloth} roughness={0.9} />
-      </mesh>
-      {/* sesajen tray */}
-      <group position={[0, 0, -10.45]}>
-        <Box args={[0.9, 0.18, 0.5]} position-y={0.09} color="#3b1f12" />
-        <mesh position={[-0.22, 0.22, 0]}>
-          <cylinderGeometry args={[0.12, 0.1, 0.06, 16]} />
-          <meshStandardMaterial color="#c99a3d" metalness={0.6} roughness={0.4} />
-        </mesh>
-        {[0, 1, 2, 3, 4].map((i) => (
-          <mesh key={i} position={[-0.22 + Math.cos(i * 1.3) * 0.06, 0.27, Math.sin(i * 1.3) * 0.06]}>
-            <sphereGeometry args={[0.03, 8, 6]} />
-            <meshStandardMaterial color={i % 2 ? "#e05a4e" : "#f2e6c8"} />
-          </mesh>
-        ))}
-        <Candle position={[0.25, 0.18, 0]} h={0.12} />
-      </group>
-      {candles.map(([x, z, h], i) => (
-        <Candle key={i} position={[x, 0, z]} h={h} />
-      ))}
-      <Lantern position={[0, 2.7, -10.6]} />
+      <Sanggar />
+      <Altar />
       {/* a key light on the dukun, and a coral rim from behind him */}
       <spotLight position={[0.7, 2.7, -9.4]} target-position={[0, 0.7, -11.55]} angle={0.6} penumbra={0.8} intensity={34} distance={8} decay={2} color="#ffc48a" />
       <pointLight position={[0, 1.4, -12.5]} intensity={7} distance={3.5} decay={2} color="#e05a4e" />
@@ -754,12 +765,14 @@ export default function House({ items, labels, onPick, stage, ramuan }) {
       <Kuali onPick={onPick} label={labels.kuali} labels={labels.bahan} ramuan={ramuan} active={tamu} />
       <Cermin onPick={onPick} label={labels.cermin} live={inside && stage !== "ruangDukun"} active={tamu} />
       <Tirai onPick={onPick} label={labels.tirai} active={tamu} />
-      <mesh rotation-x={-Math.PI / 2} position={[0.1, 0.005, -3.9]}>
-        <planeGeometry args={[3.2, 2.4]} />
-        <meshStandardMaterial map={batik([1.5, 1.1], "#4a1a12")} roughness={0.95} />
+      {/* the carpet, its corners under the four pillars */}
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.005, (SAKA.front + SAKA.back) / 2]}>
+        <planeGeometry args={[SAKA.x * 2, SAKA.front - SAKA.back]} />
+        <meshStandardMaterial map={batik([1.5, 1.3], "#4a1a12")} roughness={0.95} />
       </mesh>
-      <Lantern position={[-0.6, 2.6, -3.1]} />
-      <Lantern position={[1.6, 2.6, -5.4]} />
+      <Lantern position={[KITAB[0], 2.55, KITAB[1]]} />
+      <Lantern position={[KUALI[0] - 0.4, 2.6, KUALI[1] + 0.6]} />
+      <Lantern position={[-2.6, 2.6, -5.0]} />
       {/* warm fill just inside the door, where guests are met */}
       <pointLight position={[0.3, 2.3, -1.2]} intensity={9} distance={6} decay={2} color="#ffb070" />
       <RuangDukun />

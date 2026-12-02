@@ -365,7 +365,8 @@ const Cat = forwardRef(function Cat({ onPet, onPoke, glb }, ref) {
     const t = clock.elapsedTime;
     s.pet = damp(s.pet, c.petting ? 1 : 0, 6, dt);
 
-    root.current.position.set(c.x, 0, c.z);
+    // Afloat too when Ilmu melayang catches it in the dukun's room.
+    root.current.position.set(c.x, c.z < -8.3 ? (gaib.levitate || 0) * (0.5 + Math.sin(performance.now() / 700) * 0.04) : 0, c.z);
     root.current.rotation.y = s.yaw;
     if (shadow.current) shadow.current.position.set(c.x, 0.005, c.z);
 

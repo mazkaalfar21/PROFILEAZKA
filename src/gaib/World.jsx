@@ -4,10 +4,13 @@ import { PerformanceMonitor } from "@react-three/drei";
 import gsap from "gsap";
 import * as THREE from "three";
 import House from "./House";
+import { KITAB, KUALI, SAKA } from "./nav";
 import Cat from "./Cat";
 import Dukun from "./Dukun";
-import { Mantra, PusakaScreen, SpellFX } from "./Magic";
-import { camFor } from "./tour";
+import { Mantra, SpellFX } from "./Magic";
+import { Khodam, Motes, Petir } from "./Spells";
+import Racik from "./Racik";
+import { camFor, STAGES } from "./tour";
 import { gaib } from "./store";
 
 // The canvas of the dunia gaib: night yard, the house, the cat, the dukun,
@@ -43,9 +46,11 @@ function CameraRig({ stage, start }) {
   const settled = useRef(gaib.camSettle || 0);
   useEffect(() => {
     gaib.camera = camera;
-    camera.fov = aspect < 1 ? 64 : 50;
+    camera.fov = lens(stageRef.current);
     camera.updateProjectionMatrix();
   }, [aspect]);
+  // A stage may widen the lens (the dukun's tall room), eased in and out.
+  const lens = (s) => (aspect < 1 ? 64 : 50) + (STAGES[s]?.wide || 0);
   // Travel to a stage's stop, through doorways rather than walls.
   const travel = (to) => {
     const c = cur.current;
@@ -77,6 +82,11 @@ function CameraRig({ stage, start }) {
   }, [stage, aspect]);
   useFrame((_, dt) => {
     const c = cur.current;
+    const fov = damp(camera.fov, lens(stageRef.current), 2.5, dt);
+    if (Math.abs(fov - camera.fov) > 0.01) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
     // Dev only: a fixed camera for inspecting motion (scripts/.jalan-dekat).
     if (import.meta.env.DEV && gaib._camOverride) {
       tl.current?.kill();
@@ -146,7 +156,12 @@ function Air({ stage }) {
 }
 
 // A ball of yarn: thrown from the camera, bounces, rolls, and stops; then the
-// cat goes for it.
+// cat goes for it. It bounces off the pillars and the cauldron ([x, z, radius]
+// with the ball's own radius) and off the kitab's table.
+const ROUND = [
+  ...[-1, 1].flatMap((s) => [SAKA.front, SAKA.back].map((z) => [s * SAKA.x, z, 0.25])),
+  [KUALI[0], KUALI[1], 0.62],
+];
 const Ball = forwardRef(function Ball({ onRest }, ref) {
   const mesh = useRef();
   useFrame((_, rawDt) => {
@@ -168,6 +183,26 @@ const Ball = forwardRef(function Ball({ onRest }, ref) {
       if (Math.abs(b.pos.x) > 4.6) (b.pos.x = Math.sign(b.pos.x) * 4.6), (b.vel.x *= -0.5);
       if (b.pos.z > -0.4) (b.pos.z = -0.4), (b.vel.z *= -0.5);
       if (b.pos.z < -7.6) (b.pos.z = -7.6), (b.vel.z *= -0.5);
+      // and what stands in the room: the pillars, the cauldron, the table
+      for (const [x, z, r] of ROUND) {
+        const dx = b.pos.x - x,
+          dz = b.pos.z - z,
+          d = Math.hypot(dx, dz);
+        if (d < r && d > 1e-4) {
+          const nx = dx / d,
+            nz = dz / d,
+            vn = b.vel.x * nx + b.vel.z * nz;
+          b.pos.x = x + nx * r;
+          b.pos.z = z + nz * r;
+          if (vn < 0) (b.vel.x -= 1.5 * vn * nx), (b.vel.z -= 1.5 * vn * nz);
+        }
+      }
+      const tx = b.pos.x - KITAB[0],
+        tz = b.pos.z - KITAB[1];
+      if (b.pos.y < 0.52 && Math.abs(tx) < 0.71 && Math.abs(tz) < 0.44) {
+        if (0.71 - Math.abs(tx) < 0.44 - Math.abs(tz)) (b.pos.x = KITAB[0] + Math.sign(tx) * 0.71), (b.vel.x = Math.abs(b.vel.x) * 0.5 * Math.sign(tx));
+        else (b.pos.z = KITAB[1] + Math.sign(tz) * 0.44), (b.vel.z = Math.abs(b.vel.z) * 0.5 * Math.sign(tz));
+      }
       mesh.current.rotation.x += b.vel.z * dt * 8;
       mesh.current.rotation.z -= b.vel.x * dt * 8;
       if (b.pos.y <= 0.061 && Math.hypot(b.vel.x, b.vel.z) < 0.08 && Math.abs(b.vel.y) < 0.3) {
@@ -194,7 +229,7 @@ function Pointer() {
   return null;
 }
 
-export default function World({ stage, start, items, labels, onPick, catRef, onPet, onPoke, onBallRest, ramuan, spell, screen, onScreenClose, screenCta, onFail, onReady, models = [] }) {
+export default function World({ stage, start, items, labels, onPick, catRef, onPet, onPoke, onBallRest, ramuan, spell, onFail, onReady, models = [] }) {
   const [dpr, setDpr] = useState(Math.min(devicePixelRatio, innerWidth < 700 ? 1.5 : 1.75));
   const mounted = useRef(true);
   useLayoutEffect(() => {
@@ -230,7 +265,10 @@ export default function World({ stage, start, items, labels, onPick, catRef, onP
         <Dukun glb={models.includes("dukun")} />
         <SpellFX />
         <Mantra spell={spell} />
-        <PusakaScreen item={screen?.item} index={screen?.index} cta={screenCta} onClose={onScreenClose} />
+        <Petir />
+        <Khodam />
+        <Motes />
+        <Racik />
         <Ball onRest={onBallRest} />
       </Suspense>
     </Canvas>

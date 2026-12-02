@@ -52,15 +52,8 @@ html.is-gaib3d,html.is-gaib3d body{overflow:hidden;height:100%;overscroll-behavi
 .gaib-kredit a:hover{color:var(--kunyit);border-color:currentColor}
 @media(max-width:700px){.gaib-kredit{top:auto;bottom:150px;right:12px}}
 
-/* Labels and the floating screen inside the 3D scene (drei <Html>). */
+/* Labels inside the 3D scene (drei <Html>). */
 .gaib-tag{padding:6px 12px;border-radius:20px;background:rgba(16,8,6,.88);border:1px solid rgba(232,179,60,.35);color:var(--kapur);font-family:Inter,sans-serif;font-size:12px;white-space:nowrap;pointer-events:none;transform:translateY(-6px)}
-.gaib-screen-card{width:560px;border-radius:14px;overflow:hidden;background:#110a08;border:1px solid rgba(232,179,60,.35);box-shadow:0 0 80px rgba(243,179,80,.35)}
-.gaib-screen-media{width:100%;aspect-ratio:16/10}
-.gaib-screen-meta{position:relative;display:grid;gap:4px;padding:14px 18px;font-family:Inter,sans-serif;color:var(--kapur)}
-.gaib-screen-meta span{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--kunyit)}
-.gaib-screen-meta strong{font-family:Archivo,sans-serif;font-stretch:expanded;font-weight:800;font-size:26px;letter-spacing:-.02em}
-.gaib-screen-meta a{justify-self:start;margin-top:6px;font-size:13px;border-bottom:1px solid currentColor}
-.gaib-screen-meta button{position:absolute;top:10px;right:12px;width:30px;height:30px;border-radius:50%;border:1px solid rgba(247,242,236,.25);background:none;color:var(--kapur);font-size:16px;cursor:pointer}
 
 /* The light version's header over the 2.5D room. */
 .gaib-ringan-head{position:absolute;z-index:7;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:22px clamp(20px,6.2vw,110px);pointer-events:none}
@@ -76,7 +69,6 @@ html.is-gaib3d,html.is-gaib3d body{overflow:hidden;height:100%;overscroll-behavi
  .gaib-choices button{padding:8px 13px;font-size:12px}
  .gaib-hint{display:none}
  .gaib-title{top:120px;left:20px;right:20px}
- .gaib-screen-card{width:420px}
 }
 @media(prefers-reduced-motion:reduce){
  .gaib-title,.gaib-dialog{animation:none}

@@ -94,9 +94,9 @@ export default function Overlay({ c, stage, speaker, text, note, choices, onChoi
           ) : (
             choices.length > 0 && (
               <div className="gaib-choices">
-                {choices.map(([key, target], i) => (
+                {choices.map(([key, target, label], i) => (
                   <button key={key} type="button" className={i === 0 ? "is-main" : ""} onClick={() => onChoice(target)}>
-                    {c.pilihan[key]}
+                    {label ?? c.pilihan[key]}
                   </button>
                 ))}
               </div>

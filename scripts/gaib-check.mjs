@@ -70,8 +70,8 @@ try {
   // The tour: the cat walks to each stop (it moves; the text changes).
   const stops = [
     ["Antar aku keliling", /lemari pusaka/, [-3.15, -5.05]],
-    ["Lanjut", /primbon/, [-1.75, -2.15]],
-    ["Lanjut", /Kuali/, [1.25, -4.0]],
+    ["Lanjut", /primbon/, [-1.0, -3.45]],
+    ["Lanjut", /Kuali/, [2.2, -5.0]],
     ["Lanjut", /cermin/, [3.55, -2.0]],
     ["Lanjut", /balik tirai/, [0.1, -7.2]],
   ];
@@ -79,6 +79,18 @@ try {
     await choose(btn, 500);
     assert.match(await said(), text);
     await page.waitForFunction(([x, z]) => Math.hypot(window.__gaib.cat.x - x, window.__gaib.cat.z - z) < 0.15, [x, z], { timeout: 40000 });
+    if (String(text) === String(/Kuali/)) {
+      // Brew: two ingredients, the pot bursts in smoke, and a key comes out.
+      await choose("Racik ramuan", 600);
+      await choose("Akar Laravel", 900);
+      await choose("Daun Filament", 1700);
+      assert.equal(await page.evaluate(() => window.__gaib.racik?.wujud), "kunci", "the brew becomes a key");
+      await page.screenshot(S("ramuan-asap"));
+      await page.waitForTimeout(1500);
+      assert.match(await said(), /Kunci emas/, "the cat names the brew");
+      await page.screenshot(S("ramuan"));
+      await choose("Selesai meracik", 400);
+    }
   }
   await page.screenshot(S("tanya"));
 
@@ -93,9 +105,19 @@ try {
   await page.waitForTimeout(4700);
   assert.match(await said(), /Azka/, "the spell is cast");
   await page.screenshot(S("mantra"));
-  await choose("Panggil pusaka", 4700);
-  assert(await page.locator(".gaib-screen-card").isVisible(), "a heirloom's screen appears");
-  await page.screenshot(S("pusaka"));
+  await choose("Panggil petir", 2900);
+  await page.screenshot(S("petir"));
+  await page.waitForTimeout(1800);
+  assert.match(await said(), /Petir/, "lightning");
+  await choose("Ilmu melayang", 4200);
+  assert(await page.evaluate(() => window.__gaib.levitate > 0.8), "everything floats");
+  await page.screenshot(S("melayang"));
+  await page.waitForTimeout(3600);
+  assert(await page.evaluate(() => window.__gaib.levitate < 0.05), "and comes back down");
+  await choose("Panggil khodam", 4000);
+  assert.match(await said(), /khodam/, "the khodam is called");
+  await page.screenshot(S("khodam"));
+  await page.waitForTimeout(4000);
   await choose("Sihir suasana", 4700);
   assert(await page.evaluate(() => window.__gaib.mood.flame.b > 0.6), "the flames turn blue");
   await choose("Panggil Mbah untuk project", 900);
@@ -135,7 +157,7 @@ try {
   await phone.close();
 
   assert.deepEqual(errors, []);
-  console.log("Passed: outside, door, greeting, five tour stops, dukun room (mantra, pusaka, suasana, contact), yarn fetch, case-study return, phone.");
+  console.log("Passed: outside, door, greeting, five tour stops, brewing (smoke and its wujud), dukun room (mantra, petir, melayang, khodam, suasana, contact), yarn fetch, case-study return, phone.");
 } finally {
   await browser.close();
 }

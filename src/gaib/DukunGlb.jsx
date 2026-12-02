@@ -8,18 +8,20 @@ import { gaib } from "./store";
 import { glow } from "./textures";
 
 // Mbah Dukun as a real model (public/gaib/dukun.glb): the Parameswara
-// Chronicles sorcerer, rigged in Mixamo, sitting on his amben. The model has
-// one clip (sitting idle); everything else is laid over it on the Mixamo bones
-// with two-bone IK, so his elbows bend and his hands go where the moment needs:
+// Chronicles sorcerer, rigged in Mixamo. The model has one clip (sitting on a
+// chair, idle); everything else is laid over it on the Mixamo bones, so he
+// sits bersila on the floor and his hands go where the moment needs (two-bone
+// IK, the elbows bending like a person's):
 //
-// - at rest he breathes with the clip and now and then looks at the guest;
+// - his legs are crossed on his cushion, the right shin over the left;
+// - at rest his hands lie on his knees, he breathes with the clip and now and
+//   then looks at the guest;
 // - talking (gaib.dukun.pose "bicara"), his right hand opens and moves with
 //   the words while his head nods;
-// - a spell (gaib.dukun.spell = { kind, t0 }) is a four-beat performance, see
-//   SPELL: gather (hands meet before his chest), charge (they circle an orb of
-//   light that swells between them), release (both arms fling up), fall (they
-//   settle back into the clip). The orb's position goes to gaib.dukun.orb for
-//   the effects (Magic.jsx), the hands' to gaib.dukun.hands.
+// - a spell (gaib.dukun.spell = { kind, t0 }) is a gesture of its own for each
+//   ilmu (perform() below), its magic let loose at SPELL.charge. The point it
+//   gathers at goes to gaib.dukun.orb for the effects (Magic.jsx), the hands'
+//   to gaib.dukun.hands.
 export const DUKUN_GLB = {
   url: () => asset("/gaib/dukun.glb"),
   height: 1.66, // standing height of the bind pose, metres
@@ -34,6 +36,10 @@ export const DUKUN_GLB = {
 
 // The beats of a spell, in seconds from its start.
 export const SPELL = { gather: 0.8, charge: 2.2, release: 2.55, end: 4.3 };
+// How long each ilmu holds him, from its start: the longer ones keep their
+// gesture while their magic plays out.
+const SPELL_END = { petir: 4.7, melayang: 7.6, khodam: 8.0 };
+export const spellEnd = (kind) => SPELL_END[kind] || SPELL.end;
 
 const damp = THREE.MathUtils.damp;
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -86,6 +92,10 @@ export default function DukunGlb({ onSeat }) {
       arm: [bone(scene, /LeftArm/), bone(scene, /RightArm/)],
       fore: [bone(scene, /LeftForeArm/), bone(scene, /RightForeArm/)],
       hand: [bone(scene, /LeftHand_\d|LeftHand$/), bone(scene, /RightHand_\d|RightHand$/)],
+      upLeg: [bone(scene, /LeftUpLeg/), bone(scene, /RightUpLeg/)],
+      leg: [bone(scene, /LeftLeg/), bone(scene, /RightLeg/)],
+      foot: [bone(scene, /LeftFoot/), bone(scene, /RightFoot/)],
+      toe: [bone(scene, /LeftToeBase/), bone(scene, /RightToeBase/)],
     };
     // Sparks in the palms (in room space, moved to the hands each frame: the
     // rig's bone space is not in metres).
@@ -118,6 +128,7 @@ export default function DukunGlb({ onSeat }) {
       a: new THREE.Vector3(),
       c: new THREE.Vector3(),
       want: new THREE.Vector3(),
+      dir: new THREE.Vector3(),
       s: new THREE.Vector3(),
       e: new THREE.Vector3(),
       w: new THREE.Vector3(),
@@ -181,6 +192,130 @@ export default function DukunGlb({ onSeat }) {
     aim(F, H, v.c.copy(T).sub(v.e), k);
   };
 
+  // Each ilmu has its own gesture. Given the seconds since the spell began,
+  // it puts the two hand targets in v.t, the point his magic gathers at in
+  // v.orb, and returns how he leans and where his head goes. "s" is +1 for
+  // his left hand (on +x), -1 for his right; he faces +z.
+  const pose = { lean: 0, pitch: 0, yaw: 0, track: 0, glow: [1, 1] };
+  const put = (out, base, x, y, z) => out.copy(base).add(v.a.set(x, y, z));
+  const perform = (kind, ph, t) => {
+    const R = SPELL.charge;
+    const C = v.chest,
+      H = v.head;
+    pose.lean = pose.pitch = pose.yaw = pose.track = 0;
+    pose.glow[0] = pose.glow[1] = 1;
+    if (kind === "petir") {
+      // The right fist goes up to the sky and shakes as it calls the bolt
+      // down; it comes down pointing as the strikes hit the floor, and then
+      // both hands hold apart before his chest for the arc between them.
+      const raise = sm(0.15, 1.5, ph) * (1 - sm(R + 0.25, R + 0.55, ph));
+      const point = sm(R + 0.25, R + 0.55, ph);
+      const arc = sm(R + 0.95, R + 1.25, ph);
+      const shake = sm(0.6, R, ph) * (1 - point);
+      put(v.t[1], C, -0.22, 0.05, 0.32);
+      v.t[1].lerp(put(v.g[1], H, -0.34, 0.46, 0.02), raise);
+      v.t[1].lerp(put(v.g[1], C, -0.3, -0.02, 0.5), point * (1 - arc));
+      v.t[1].x += Math.sin(ph * 41) * 0.014 * shake;
+      v.t[1].y += Math.sin(ph * 53) * 0.01 * shake;
+      put(v.t[0], C, 0.2, 0.02, 0.36);
+      for (let i = 0; i < 2; i++) {
+        const s = i === 0 ? 1 : -1;
+        v.t[i].lerp(put(v.g[i], C, s * 0.3, 0.16 + Math.sin(t * 9 + i) * 0.012, 0.38), arc);
+        v.t[i].y += Math.sin(ph * 57 + i * 2) * 0.012 * arc;
+      }
+      v.orb.copy(v.t[1]);
+      pose.glow[0] = 0.4 + arc;
+      pose.glow[1] = 1.4;
+      pose.lean = -0.12 * raise + 0.06 * arc;
+      pose.pitch = -0.55 * raise + 0.2 * point * (1 - arc) + 0.15 * arc;
+      pose.yaw = -0.25 * raise;
+    } else if (kind === "melayang") {
+      // Palms together in a sembah, head bowed; at the release they open,
+      // palms up, and rise slowly out to his sides as everything lifts.
+      const pray = sm(0.1, 0.9, ph);
+      const open = sm(R, R + 1.4, ph);
+      for (let i = 0; i < 2; i++) {
+        const s = i === 0 ? 1 : -1;
+        put(v.t[i], C, s * 0.025, 0.05, 0.27);
+        v.t[i].lerp(put(v.g[i], C, s * 0.5, 0.06 + 0.14 * open + Math.sin(t * 1.6 + i) * 0.03, 0.2), open);
+      }
+      v.orb.copy(v.t[0]).lerp(v.t[1], 0.5);
+      pose.glow[0] = pose.glow[1] = 0.6;
+      pose.lean = 0.1 * pray * (1 - open) - 0.04 * open;
+      pose.pitch = 0.35 * pray * (1 - open) - 0.2 * open;
+    } else if (kind === "khodam") {
+      // Wrists crossed before his belly, rising as he calls it; at the
+      // release both hands thrust out and the naga leaves them; then he opens
+      // his arms wide and his eyes follow it round.
+      const cross = sm(0.1, 0.8, ph);
+      const thrust = ph >= R ? clamp01(backOut(clamp01((ph - R) / 0.35))) : 0;
+      const open = sm(R + 0.7, R + 1.5, ph);
+      for (let i = 0; i < 2; i++) {
+        const s = i === 0 ? 1 : -1;
+        put(v.t[i], C, -s * 0.05, -0.14 + 0.18 * sm(0.5, R, ph), 0.3);
+        v.t[i].x += Math.sin(ph * 37 + i) * 0.01 * cross * (1 - thrust);
+        v.t[i].lerp(put(v.g[i], C, s * 0.13, 0.16, 0.52), thrust * (1 - open));
+        v.t[i].lerp(put(v.g[i], C, s * 0.56, 0.12 + Math.sin(t * 1.3 + i * Math.PI) * 0.06, 0.14), open);
+      }
+      v.orb.copy(v.t[0]).lerp(v.t[1], 0.5);
+      pose.lean = 0.1 * cross * (1 - thrust) - 0.08 * thrust;
+      pose.pitch = 0.3 * cross * (1 - thrust) - 0.15 * thrust * (1 - open);
+      pose.track = open;
+    } else if (kind === "suasana") {
+      // Both hands stir a big slow circle in the air before him, then sweep
+      // out wide, palms to the room, as its colours turn.
+      const grow = sm(0, 0.8, ph);
+      const sweep = ph >= R ? clamp01(backOut(clamp01((ph - R) / 0.45))) : 0;
+      const a = ph * 2.6;
+      put(v.orb, C, 0, 0.1, 0.36);
+      for (let i = 0; i < 2; i++) {
+        const s = i === 0 ? 1 : -1;
+        const th = a + (i ? Math.PI : 0);
+        put(v.t[i], v.orb, Math.cos(th) * 0.26 * grow, Math.sin(th) * 0.16 * grow, 0);
+        v.t[i].lerp(put(v.g[i], C, s * 0.62, 0.2, 0.16), sweep);
+      }
+      pose.lean = -0.1 * sweep;
+      pose.pitch = 0.15 * grow * (1 - sweep) - 0.3 * sweep;
+      pose.yaw = Math.sin(a) * 0.15 * grow * (1 - sweep);
+    } else {
+      // Rapal mantra: hands meet before his chest, circle an orb of light
+      // that swells between them, and fling it up.
+      const charging = sm(SPELL.gather * 0.8, SPELL.gather * 1.3, ph) * (1 - sm(SPELL.charge, SPELL.release, ph));
+      const flung = ph >= R ? backOut(clamp01((ph - R) / (SPELL.release - R))) : 0;
+      put(v.orb, C, 0, -0.02, 0.33);
+      v.orb.lerp(put(v.g[0], H, 0, 0.62, 0.22), clamp01(flung));
+      const theta = (ph - SPELL.gather) * 5.2;
+      const rad = 0.11 + 0.02 * Math.sin(ph * 7);
+      for (let i = 0; i < 2; i++) {
+        const s = i === 0 ? 1 : -1;
+        const th = theta + (i ? Math.PI : 0);
+        put(v.g[i], v.orb, s * 0.1, 0, 0);
+        put(v.t[i], v.orb, Math.cos(th) * rad, Math.sin(th) * rad * 0.8, 0.03 * Math.sin(2 * th));
+        v.t[i].lerp(v.g[i], 1 - charging);
+        v.t[i].lerp(put(v.g[i], H, s * 0.34, 0.4, 0.2), clamp01(flung));
+      }
+      pose.lean = 0.14 * charging - 0.2 * clamp01(flung);
+      pose.pitch = 0.32 * charging - 0.45 * clamp01(flung);
+      pose.glow[0] = pose.glow[1] = 1 + charging * 0.8;
+    }
+    for (let i = 0; i < 2; i++) {
+      // the hands never hold perfectly still
+      v.t[i].x += Math.sin(t * 3.1 + i * 2) * 0.006;
+      v.t[i].y += Math.sin(t * 2.3 + i) * 0.006;
+    }
+  };
+
+  // Bersila: legs crossed on the floor, the right shin over the left, laid
+  // over whatever the clip does with them.
+  const sila = (b) => {
+    for (let i = 0; i < 2; i++) {
+      const s = i === 0 ? 1 : -1;
+      aim(b.upLeg[i], b.leg[i], v.dir.set(s * 0.64, -0.12, 0.76), 1);
+      aim(b.leg[i], b.foot[i], v.dir.set(-s * 0.93, i === 1 ? 0.1 : -0.05, -0.34), 1);
+      aim(b.foot[i], b.toe[i], v.dir.set(-s * 0.4, -0.2, 0.9), 1);
+    }
+  };
+
   useFrame(({ clock, camera }, rawDt) => {
     const r = rig.current;
     if (!r) return;
@@ -189,91 +324,77 @@ export default function DukunGlb({ onSeat }) {
     const { b } = r;
     const spell = gaib.dukun.spell;
     const ph = spell ? performance.now() / 1000 - spell.t0 : -1;
-    const on = ph >= 0 && ph < SPELL.end;
+    const end = spell ? spellEnd(spell.kind) : 0;
+    const on = ph >= 0 && ph < end;
     r.talk = damp(r.talk, gaib.dukun.pose === "bicara" && !on ? 1 : 0, 3, dt);
 
     r.mixer.update(dt);
     scene.updateMatrixWorld(true);
+    sila(b);
 
     // Landmarks, from the clip's pose this frame.
     b.spine ? b.spine.getWorldPosition(v.chest) : v.chest.set(0, 1, -11.5);
     b.head ? b.head.getWorldPosition(v.head) : v.head.copy(v.chest).y += 0.3;
 
-    // ── the spell's envelopes ──
-    const gather = on ? sm(0, SPELL.gather * 0.75, ph) : 0;
-    const charging = on ? sm(SPELL.gather * 0.8, SPELL.gather * 1.3, ph) * (1 - sm(SPELL.charge, SPELL.release, ph)) : 0;
-    const flung = on ? backOut(clamp01((ph - SPELL.charge) / (SPELL.release - SPELL.charge))) * (ph >= SPELL.charge ? 1 : 0) : 0;
-    const fall = on ? sm(SPELL.release + 0.3, SPELL.end, ph) : 0;
-    const weight = on ? sm(0, 0.55, ph) * (1 - fall) : 0;
-    // The orb: before his chest, then up with his hands.
-    v.orb.copy(v.chest).add(v.a.set(0, -0.02, 0.33));
-    v.orb.lerp(v.a.copy(v.head).add(v.want.set(0, 0.62, 0.22)), clamp01(flung));
+    // How much the spell holds him, easing in and out so no beat snaps.
+    const weight = on ? sm(0, 0.45, ph) * (1 - sm(end - 1.0, end, ph)) : 0;
+    if (on) perform(spell.kind, ph, t);
     gaib.dukun.orb = on ? v.orb : null;
-
-    // Hand targets for each beat, blended.
-    if (on) {
-      const theta = (ph - SPELL.gather) * 5.2;
-      const rad = 0.11 + 0.02 * Math.sin(ph * 7);
-      for (let i = 0; i < 2; i++) {
-        const s = i === 0 ? 1 : -1; // left hand on +x
-        // gather: either side of the orb
-        v.g[i].copy(v.orb).add(v.a.set(s * 0.1, 0, 0));
-        // charge: circling the orb, the hands opposite each other
-        const th = theta + (i ? Math.PI : 0);
-        v.t[i].copy(v.orb).add(v.a.set(Math.cos(th) * rad, Math.sin(th) * rad * 0.8, 0.03 * Math.sin(2 * th)));
-        v.t[i].lerp(v.g[i], 1 - charging);
-        // release: flung up and out above the head, overshooting
-        v.a.copy(v.head).add(v.want.set(s * 0.34, 0.4, 0.2));
-        v.t[i].lerp(v.a, clamp01(flung));
-        v.t[i].y -= 0.16 * fall; // and sinking as he lets go
-        // a little life: the hands never hold perfectly still
-        v.t[i].x += Math.sin(t * 3.1 + i * 2) * 0.008;
-        v.t[i].y += Math.sin(t * 2.3 + i) * 0.008;
-      }
-    }
 
     // ── body ──
     if (b.spine) {
-      const lean = 0.14 * charging * gather - 0.2 * clamp01(flung) * (1 - fall) + Math.sin(t * 1.1) * 0.015;
-      const tremble = charging * Math.sin(ph * 46) * 0.012;
-      v.eu.set(lean + tremble, 0, 0);
+      v.eu.set(pose.lean * weight + Math.sin(t * 1.1) * 0.015, 0, 0);
       b.spine.quaternion.multiply(v.qd.setFromEuler(v.eu));
       b.spine.updateWorldMatrix(false, true);
     }
-    // Head: on the orb while charging, up at the release, else nodding with
-    // talk and glancing at the guest now and then.
+    // Head: wherever the spell puts it (following his khodam round the room),
+    // else nodding with talk and glancing at the guest now and then.
     if (b.head) {
       b.head.getWorldPosition(v.head);
       const camYaw = Math.atan2(camera.position.x - v.head.x, camera.position.z - v.head.z);
       const glance = (Math.sin(t * 0.37) > 0.35 ? 1 : 0) * (1 - weight);
       r.look = damp(r.look, glance + r.talk * 0.6, 1.5, dt);
-      const pitch = 0.32 * charging - 0.45 * clamp01(flung) * (1 - fall) + Math.sin(t * 5.2) * 0.06 * r.talk;
-      const yaw = THREE.MathUtils.clamp(camYaw, -0.5, 0.5) * r.look + Math.sin(t * 1.4) * 0.1 * r.talk;
+      let pitch = pose.pitch * weight + Math.sin(t * 5.2) * 0.06 * r.talk;
+      let yaw = THREE.MathUtils.clamp(camYaw, -0.5, 0.5) * r.look + Math.sin(t * 1.4) * 0.1 * r.talk + pose.yaw * weight;
+      const naga = gaib.fx?.naga;
+      const track = on && naga ? pose.track * weight : 0;
+      if (track > 0.001) {
+        v.d.copy(naga).sub(v.head);
+        const ty = THREE.MathUtils.clamp(Math.atan2(v.d.x, v.d.z), -0.9, 0.9);
+        const tp = THREE.MathUtils.clamp(-Math.atan2(v.d.y, Math.hypot(v.d.x, v.d.z)), -0.6, 0.4);
+        r.ty = damp(r.ty ?? ty, ty, 4, dt);
+        r.tp = damp(r.tp ?? tp, tp, 4, dt);
+        yaw += (r.ty - yaw) * track;
+        pitch += (r.tp - pitch) * track;
+      }
       v.eu.set(pitch, yaw, 0);
       b.head.quaternion.multiply(v.qd.setFromEuler(v.eu));
       b.head.updateWorldMatrix(false, true);
     }
 
     // ── arms ──
+    // At rest his hands lie on his knees; talking, the right one opens toward
+    // the guest; a spell takes both.
     for (let i = 0; i < 2; i++) {
-      // weights ease in and out so no beat snaps
-      const want = on ? weight : i === 1 ? r.talk * 0.75 : 0;
-      r.w[i] = damp(r.w[i], want, on ? 9 : 4, dt);
-      if (!on && i === 1 && r.w[1] > 0.001) {
-        // talking: the right hand opens toward the guest and moves with the words
-        v.t[1].copy(v.chest).add(v.a.set(-0.24 + Math.sin(t * 1.9) * 0.05, -0.08 + Math.sin(t * 3.3) * 0.04, 0.3 + Math.sin(t * 2.6) * 0.03));
+      const s = i === 0 ? 1 : -1;
+      if (b.leg[i]) b.leg[i].getWorldPosition(v.h[i]);
+      else v.h[i].copy(v.chest).add(v.a.set(s * 0.3, -0.45, 0.3));
+      v.h[i].add(v.a.set(-s * 0.04, 0.1, -0.07));
+      if (i === 1 && r.talk > 0.001) {
+        v.h[1].lerp(put(v.g[1], v.chest, -0.24 + Math.sin(t * 1.9) * 0.05, -0.08 + Math.sin(t * 3.3) * 0.04, 0.3 + Math.sin(t * 2.6) * 0.03), r.talk * 0.75);
       }
-      if (r.w[i] > 0.001 && (on || i === 1)) reach(b, i, v.t[i], r.w[i]);
+      if (weight > 0.001) v.h[i].lerp(v.t[i], weight);
+      reach(b, i, v.h[i], 1);
     }
 
-    // Where the hands are (for the mantra), and the sparks in them.
+    // Where the hands are (for the effects), and the sparks in them.
     gaib.dukun.hands = b.hand.map((h, i) => (h ? h.getWorldPosition(v.h[i]) : null));
     gaib.dukun.cast = weight;
     sparks.current.forEach((s, i) => {
       const h = gaib.dukun.hands[i];
       if (!s || !h) return;
       s.position.copy(sparkGroup.current.worldToLocal(v.a.copy(h)));
-      s.scale.setScalar(0.0001 + weight * (0.22 + charging * 0.18 + Math.sin(t * 13 + i) * 0.05));
+      s.scale.setScalar(0.0001 + weight * pose.glow[i] * (0.22 + Math.sin(t * 13 + i) * 0.05));
       s.material.color.copy(gaib.mood.flame);
     });
   });
