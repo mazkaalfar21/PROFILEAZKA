@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { Html, MeshReflectorMaterial, useTexture } from "@react-three/drei";
 import * as THREE from "three";
 import { gaib } from "./store";
-import { batik, blob, earth, gedek, glow, tiles, woodFloor } from "./textures";
+import { batik, blob, earth, gedek, glow, papan, tiles, woodFloor } from "./textures";
 import { KITAB, KUALI, SAKA } from "./nav";
 import Sanggar from "./Sanggar";
 import Altar from "./Altar";
@@ -260,9 +260,10 @@ function Walls() {
       {/* floor and platform */}
       <mesh rotation-x={-Math.PI / 2} position={[0, 0, -D / 2]}>
         <planeGeometry args={[W, D]} />
-        <meshStandardMaterial map={woodFloor([3, 4])} roughness={0.7} />
+        <meshStandardMaterial map={papan([3, 8])} color="#8a7466" roughness={0.68} />
       </mesh>
-      <Box args={[W + 0.6, 0.2, D + 0.6]} position={[0, -0.1, -D / 2]} color="#2a1a12" />
+      {/* its top a little below the boards: level with them, the two fought and the floor came out blotched */}
+      <Box args={[W + 0.6, 0.2, D + 0.6]} position={[0, -0.12, -D / 2]} color="#2a1a12" />
       <Box args={[2.6, 0.1, 0.8]} position={[0, -0.15, 0.6]} color="#3a2a20" />
       {/* ceiling over the front room (the dukun's room has its own, Sanggar.jsx) */}
       <mesh rotation-x={Math.PI / 2} position={[0, H, -4]}>

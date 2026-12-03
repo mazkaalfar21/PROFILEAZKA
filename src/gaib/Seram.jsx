@@ -2,7 +2,7 @@ import React, { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { gaib } from "./store";
-import { asap, glow } from "./textures";
+import { glow } from "./textures";
 import { SAKA } from "./nav";
 import { Kembang, LilinHitam, Pedupaan, Tengkorak } from "./Altar";
 import { derit } from "./suara";
@@ -254,7 +254,7 @@ function Sinar() {
           {/* the pale patch it makes on the floor, and the crack it comes through */}
           <mesh position={[B.x, 0.012, B.z]} rotation-x={-Math.PI / 2} scale={[0.9, 0.75, 1]}>
             <planeGeometry args={[1, 1]} />
-            <meshBasicMaterial map={glow()} color="#7f9cff" transparent opacity={0.35} depthWrite={false} blending={THREE.AdditiveBlending} />
+            <meshBasicMaterial map={glow()} color="#7f9cff" transparent opacity={0.16} depthWrite={false} blending={THREE.AdditiveBlending} />
           </mesh>
           <mesh position={[T.x, H - 0.01, T.z]} rotation-x={Math.PI / 2}>
             <planeGeometry args={[0.36, 0.035]} />
@@ -273,31 +273,45 @@ function Sinar() {
 }
 
 // ───────── mist on the floor ─────────
-function Kabut({ count = 12 }) {
-  const refs = useRef([]);
-  const seeds = useMemo(() => {
-    const r = rng(23);
-    return Array.from({ length: count }, (_, i) => ({ x: -4.5 + r() * 9, z: -0.6 - r() * 7.2, y: 0.05 + r() * 0.22, s: 2.2 + r() * 2.4, v: 0.04 + r() * 0.06, rot: r() * 6 }));
-  }, [count]);
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
-    refs.current.forEach((m, i) => {
-      if (!m) return;
-      const s = seeds[i];
-      // drift toward the door and wrap round to the curtain
-      let x = s.x + Math.sin(t * 0.05 + i) * 0.6;
-      let z = s.z + ((t * s.v) % 7.4);
-      if (z > -0.4) z -= 7.4;
-      m.position.set(Math.max(-4.4, Math.min(4.4, x)), s.y, z);
-      m.rotation.z = s.rot + t * 0.02 * (i % 2 ? 1 : -1);
-      // thinner at the ends of its run, so it never pops
-      m.material.opacity = 0.16 * sm(-7.9, -7.0, z) * (1 - sm(-1.4, -0.4, z));
-    });
-  });
-  return seeds.map((s, i) => (
-    <mesh key={i} ref={(m) => (refs.current[i] = m)} rotation-x={-Math.PI / 2} scale={s.s}>
-      <planeGeometry args={[1, 1]} />
-      <meshBasicMaterial map={asap()} color="#a9a2b8" transparent opacity={0} depthWrite={false} />
+// Two even sheets of low mist over the whole front room, one just above the
+// boards and a thinner one higher, each moved by slow drifting noise, so it
+// creeps and thins without ever lying in separate patches. They fade out at
+// the walls, at the door and at the curtain.
+const KABUT_VERT = `
+varying vec2 vUv; varying vec3 vW;
+void main(){
+  vUv = uv;
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vW = w.xyz;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+const KABUT_FRAG = `
+uniform float uTime, uAmt, uSeed; uniform vec3 uColor;
+varying vec2 vUv; varying vec3 vW;
+float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }
+float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++){ s += a * n(p); p = p * 2.03 + 7.1; a *= 0.5; } return s; }
+void main(){
+  vec2 p = vW.xz + uSeed;
+  float m = fbm(p * 0.55 + vec2(uTime * 0.035, uTime * 0.06));
+  m = mix(m, fbm(p * 1.3 - vec2(uTime * 0.05, -uTime * 0.03)), 0.35);
+  float edge = smoothstep(0.0, 0.07, vUv.x) * smoothstep(1.0, 0.93, vUv.x) * smoothstep(0.0, 0.09, vUv.y) * smoothstep(1.0, 0.88, vUv.y);
+  gl_FragColor = vec4(uColor, (0.35 + 0.65 * smoothstep(0.3, 0.75, m)) * edge * uAmt);
+}`;
+function Kabut() {
+  const mats = useMemo(
+    () =>
+      [
+        [0.13, 0],
+        [0.06, 31.7],
+      ].map(([amt, seed]) => new THREE.ShaderMaterial({ uniforms: { uTime: { value: 0 }, uAmt: { value: amt }, uSeed: { value: seed }, uColor: { value: new THREE.Color("#7d7590") } }, vertexShader: KABUT_VERT, fragmentShader: KABUT_FRAG, transparent: true, depthWrite: false })),
+    [],
+  );
+  useFrame(({ clock }) => mats.forEach((m) => (m.uniforms.uTime.value = clock.elapsedTime)));
+  return mats.map((m, i) => (
+    <mesh key={i} material={m} rotation-x={-Math.PI / 2} position={[0, i ? 0.24 : 0.06, (PARTITION - 0.2) / 2]}>
+      <planeGeometry args={[9.84, -PARTITION - 0.2]} />
     </mesh>
   ));
 }

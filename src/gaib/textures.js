@@ -5,7 +5,7 @@ import * as THREE from "three";
 // clay roof tiles, earth, and a soft blob for contact shadows.
 
 const cache = {};
-function canvasTex(key, size, draw, { repeat = [1, 1], color = true } = {}) {
+function canvasTex(key, size, draw, { repeat = [1, 1], color = true, aniso = 4 } = {}) {
   const id = key + repeat.join("x");
   if (cache[id]) return cache[id];
   const c = document.createElement("canvas");
@@ -16,7 +16,7 @@ function canvasTex(key, size, draw, { repeat = [1, 1], color = true } = {}) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(...repeat);
   if (color) t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = aniso;
   return (cache[id] = t);
 }
 
@@ -55,6 +55,78 @@ export const woodFloor = (repeat = [3, 3]) =>
       }
     },
     { repeat },
+  );
+
+// The front room's floor: narrow teak planks laid lengthways, each board its
+// own tone between its butt joints, with grain, the odd knot and dark seams,
+// sharp enough (and filtered steeply enough) to read as boards right across
+// the room rather than a smooth brown sheet.
+export const papan = (repeat = [3, 8]) =>
+  canvasTex(
+    "papan",
+    1024,
+    (g, n) => {
+      const r = rng(11);
+      const rows = 8,
+        bh = n / rows;
+      for (let i = 0; i < rows; i++) {
+        const y = i * bh;
+        // two or three boards end to end in each row
+        const cuts = [0, 0.25 + r() * 0.2, 0.62 + r() * 0.25, 1].map((c) => c * n);
+        if (r() < 0.4) cuts.splice(2, 1);
+        for (let k = 0; k < cuts.length - 1; k++) {
+          const x0 = cuts[k],
+            x1 = cuts[k + 1];
+          const tone = 0.72 + r() * 0.5;
+          g.fillStyle = `rgb(${Math.round(92 * tone)},${Math.round(56 * tone)},${Math.round(34 * tone)})`;
+          g.fillRect(x0, y, x1 - x0, bh);
+          // a soft lighter band down the board, where feet have worn it
+          const wear = g.createLinearGradient(0, y, 0, y + bh);
+          wear.addColorStop(0, "rgba(0,0,0,.18)");
+          wear.addColorStop(0.5, `rgba(150,96,60,${0.05 + r() * 0.08})`);
+          wear.addColorStop(1, "rgba(0,0,0,.22)");
+          g.fillStyle = wear;
+          g.fillRect(x0, y, x1 - x0, bh);
+          // grain running along the board
+          for (let j = 0; j < 26; j++) {
+            g.strokeStyle = `rgba(${r() < 0.6 ? "28,12,5" : "140,88,52"},${0.12 + r() * 0.18})`;
+            g.lineWidth = 0.8 + r() * 1.8;
+            const yy = y + 3 + r() * (bh - 6),
+              w = (r() - 0.5) * 7;
+            g.beginPath();
+            g.moveTo(x0, yy);
+            g.bezierCurveTo(x0 + (x1 - x0) * 0.33, yy + w, x0 + (x1 - x0) * 0.66, yy - w, x1, yy + (r() - 0.5) * 3);
+            g.stroke();
+          }
+          // a knot, its grain ringed round it
+          if (r() < 0.55) {
+            const kx = x0 + 20 + r() * (x1 - x0 - 40),
+              ky = y + bh * (0.3 + r() * 0.4),
+              kr = 4 + r() * 6;
+            for (let q = 4; q >= 0; q--) {
+              g.strokeStyle = `rgba(30,12,4,${0.15 + (4 - q) * 0.12})`;
+              g.lineWidth = 1.2;
+              g.beginPath();
+              g.ellipse(kx, ky, kr * (1 + q * 0.9), kr * (0.45 + q * 0.3), 0, 0, Math.PI * 2);
+              g.stroke();
+            }
+            g.fillStyle = "rgba(25,10,3,.8)";
+            g.beginPath();
+            g.ellipse(kx, ky, kr, kr * 0.5, 0, 0, Math.PI * 2);
+            g.fill();
+          }
+          // the joint at its end
+          g.fillStyle = "rgba(6,2,1,.9)";
+          g.fillRect(x1 - 2, y, 3, bh);
+        }
+        // the seam between rows, with a faint lit edge under it
+        g.fillStyle = "rgba(6,2,1,.95)";
+        g.fillRect(0, y, n, 3);
+        g.fillStyle = "rgba(160,104,64,.18)";
+        g.fillRect(0, y + 3, n, 1);
+      }
+    },
+    { repeat, aniso: 16 },
   );
 
 export const gedek = (repeat = [4, 2]) =>
