@@ -141,6 +141,7 @@ function Gaib3D({ items, profile, onCross, onLight, onFail }) {
     gaib.drops = [];
     gaib.follow = false;
     gaib.dukun.spell = null;
+    gaib.dukun.komat = null;
     gaib.dukun.pose = "duduk";
     const node = s.stage === "luar" ? "mejaKanan" : STAGES[s.stage].cat?.to || "tengah";
     [gaib.cat.x, gaib.cat.z] = NODES[node];
@@ -193,6 +194,7 @@ function Gaib3D({ items, profile, onCross, onLight, onFail }) {
       timers.current.forEach(clearTimeout);
       purr(false);
       bunyi.senyap();
+      bunyi.stopMalam();
       document.body.style.cursor = "";
     };
   }, []);
@@ -206,6 +208,8 @@ function Gaib3D({ items, profile, onCross, onLight, onFail }) {
     } catch {}
   }, [stage]);
   useEffect(() => bunyi.setSuara(sound), [sound]);
+  // the night outside and in the house, by room
+  useEffect(() => bunyi.suasanaMalam(sound ? STAGES[stage].room : null), [stage, sound]);
 
   const say =(speaker, text, note) => setLine({ speaker, text, note });
 
@@ -266,25 +270,47 @@ function Gaib3D({ items, profile, onCross, onLight, onFail }) {
     }, 380);
   };
 
-  // A spell is a performance (SPELL in DukunGlb.jsx): he gathers and charges
-  // while murmuring, and what the spell does happens at the release. A spell
-  // whose magic outlasts his gesture keeps the next one waiting (`until`, s).
+  // A spell is a performance (SPELL in DukunGlb.jsx). First he mutters its
+  // mantra, komat-kamit, for SPELL.komat seconds, his jaw moving to the
+  // syllables the mutter is made of; then he gathers and charges while the
+  // chant swells, and what the spell does happens at the release. A spell
+  // whose magic outlasts his gesture keeps the next one waiting (`until`, s,
+  // from the end of the mutter).
   const busy = useRef(false);
   const castSpell = (kind, onRelease, until = 0) => {
     const end = spellEnd(kind);
     if (busy.current) return;
     busy.current = true;
+    const K = SPELL.komat;
+    const now = performance.now() / 1000;
+    const syl = [];
+    for (let s = 0.15; s < K - 0.3; ) {
+      const len = 0.07 + Math.random() * 0.09;
+      syl.push({ at: s, len, v: 0.5 + Math.random() * 0.5 });
+      s += len + 0.03 + Math.random() * 0.07 + (Math.random() < 0.12 ? 0.22 : 0);
+    }
     gaib.dukun.pose = "sihir";
-    gaib.dukun.spell = { kind, t0: performance.now() / 1000 };
-    say("dukun", c.rapalan[Math.floor(Math.random() * c.rapalan.length)]);
-    bunyi.rapal(SPELL.charge);
-    later(() => {
-      if (stageRef.current !== "ruangDukun") return;
-      bunyi.ilmu(kind);
-      onRelease();
-    }, SPELL.charge * 1000);
-    later(() => stageRef.current === "ruangDukun" && gaib.dukun.pose === "sihir" && (gaib.dukun.pose = "duduk"), end * 1000);
-    later(() => (busy.current = false), Math.max(until, end) * 1000);
+    gaib.dukun.komat = { t0: now, syl };
+    gaib.dukun.spell = { kind, t0: now + K };
+    say("dukun", c.komat[Math.floor(Math.random() * c.komat.length)]);
+    bunyi.komat(syl);
+    const here = (fn) => () => stageRef.current === "ruangDukun" && fn();
+    later(
+      here(() => {
+        say("dukun", c.rapalan[Math.floor(Math.random() * c.rapalan.length)]);
+        bunyi.rapal(SPELL.charge);
+      }),
+      K * 1000,
+    );
+    later(
+      here(() => {
+        bunyi.ilmu(kind);
+        onRelease();
+      }),
+      (K + SPELL.charge) * 1000,
+    );
+    later(here(() => gaib.dukun.pose === "sihir" && (gaib.dukun.pose = "duduk")), (K + end) * 1000);
+    later(() => (busy.current = false), (K + Math.max(until, end)) * 1000);
   };
   const ilmu = (kind, until) => castSpell(kind, () => say("dukun", c[kind].teks, c[kind].teknik), until);
 

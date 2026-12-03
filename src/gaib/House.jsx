@@ -7,6 +7,7 @@ import { batik, blob, earth, gedek, glow, tiles, woodFloor } from "./textures";
 import { KITAB, KUALI, SAKA } from "./nav";
 import Sanggar from "./Sanggar";
 import Altar from "./Altar";
+import Seram from "./Seram";
 
 // The dukun's house, built from code until real models arrive
 // (assets-src/gaib/README.md): a joglo on a night yard, its door, the front
@@ -107,7 +108,7 @@ function Shadow({ size = 1, opacity = 1, ...p }) {
 }
 
 // A flame that flickers, with an optional light.
-function Flame({ light = false, scale = 1, ...p }) {
+function Flame({ light = false, power = 16, scale = 1, ...p }) {
   const ref = useRef();
   const lref = useRef();
   const seed = useMemo(() => Math.random() * 10, []);
@@ -120,7 +121,7 @@ function Flame({ light = false, scale = 1, ...p }) {
     }
     if (lref.current) {
       // Physical units (candela): a lantern's worth of warm light.
-      lref.current.intensity = 16 * f * gaib.mood.level;
+      lref.current.intensity = power * f * gaib.mood.level;
       lref.current.color.copy(gaib.mood.light);
     }
   });
@@ -266,7 +267,7 @@ function Walls() {
       {/* ceiling over the front room (the dukun's room has its own, Sanggar.jsx) */}
       <mesh rotation-x={Math.PI / 2} position={[0, H, -4]}>
         <planeGeometry args={[W, 8]} />
-        <meshStandardMaterial map={woodFloor([2, 3])} color="#7a5a48" roughness={0.9} />
+        <meshStandardMaterial map={woodFloor([2, 3])} color="#4a3428" roughness={0.9} />
       </mesh>
       {/* front wall with doorway */}
       <Box args={[side, H, T]} position={[-(dw / 2 + side / 2), H / 2, 0]} map={wall(side)} color="#c8a888" />
@@ -277,13 +278,13 @@ function Walls() {
       <Box args={[0.12, dh + 0.12, 0.24]} position={[dw / 2 + 0.06, dh / 2, 0]} color="#2b150c" />
       <Box args={[dw + 0.36, 0.14, 0.26]} position={[0, dh + 0.06, 0]} color="#2b150c" />
       {/* sides and back */}
-      <Box args={[T, H, D]} position={[-W / 2, H / 2, -D / 2]} map={wall(D)} color="#c8a888" />
-      <Box args={[T, H, D]} position={[W / 2, H / 2, -D / 2]} map={wall(D)} color="#c8a888" />
+      <Box args={[T, H, D]} position={[-W / 2, H / 2, -D / 2]} map={wall(D)} color="#9c8270" />
+      <Box args={[T, H, D]} position={[W / 2, H / 2, -D / 2]} map={wall(D)} color="#9c8270" />
       <Box args={[W, H, T]} position={[0, H / 2, -D]} map={wall(W)} color="#c8a888" />
       {/* partition with the curtained doorway */}
-      <Box args={[pside, H, T]} position={[-(pw / 2 + pside / 2), H / 2, -8]} map={wall(pside)} color="#b89878" />
-      <Box args={[pside, H, T]} position={[pw / 2 + pside / 2, H / 2, -8]} map={wall(pside)} color="#b89878" />
-      <Box args={[pw, H - 2.3, T]} position={[0, 2.3 + (H - 2.3) / 2, -8]} map={wall(pw)} color="#b89878" />
+      <Box args={[pside, H, T]} position={[-(pw / 2 + pside / 2), H / 2, -8]} map={wall(pside)} color="#8a6c5a" />
+      <Box args={[pside, H, T]} position={[pw / 2 + pside / 2, H / 2, -8]} map={wall(pside)} color="#8a6c5a" />
+      <Box args={[pw, H - 2.3, T]} position={[0, 2.3 + (H - 2.3) / 2, -8]} map={wall(pw)} color="#8a6c5a" />
       {/* saka guru: the four teak pillars stand on the corners of the
           carpet (see SAKA), the primbon's low table between them */}
       {[
@@ -688,17 +689,29 @@ function Cermin({ onPick, label, live, active }) {
 }
 
 function Lantern({ position }) {
+  // swaying a little on its cord, as if something brushed past
+  const ref = useRef();
+  const seed = useMemo(() => Math.random() * 10, []);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime + seed;
+    if (ref.current) {
+      ref.current.rotation.z = Math.sin(t * 0.9) * 0.05 + Math.sin(t * 0.37) * 0.03;
+      ref.current.rotation.x = Math.sin(t * 0.7 + 1) * 0.04;
+    }
+  });
   return (
-    <group position={position}>
-      <mesh position-y={0.35}>
-        <cylinderGeometry args={[0.005, 0.005, 0.7, 4]} />
-        <meshBasicMaterial color="#111" />
-      </mesh>
-      <mesh>
-        <octahedronGeometry args={[0.13, 0]} />
-        <meshStandardMaterial color="#5a2e18" emissive="#ff9a4a" emissiveIntensity={0.6} transparent opacity={0.85} />
-      </mesh>
-      <Flame light scale={1.2} position-y={-0.04} />
+    <group position={[position[0], position[1] + 0.7, position[2]]} ref={ref}>
+      <group position-y={-0.7}>
+        <mesh position-y={0.35}>
+          <cylinderGeometry args={[0.005, 0.005, 0.7, 4]} />
+          <meshBasicMaterial color="#111" />
+        </mesh>
+        <mesh>
+          <octahedronGeometry args={[0.13, 0]} />
+          <meshStandardMaterial color="#5a2e18" emissive="#ff9a4a" emissiveIntensity={0.6} transparent opacity={0.85} />
+        </mesh>
+        <Flame light power={8} scale={1.2} position-y={-0.04} />
+      </group>
     </group>
   );
 }
@@ -773,8 +786,10 @@ export default function House({ items, labels, onPick, stage, ramuan }) {
       <Lantern position={[KITAB[0], 2.55, KITAB[1]]} />
       <Lantern position={[KUALI[0] - 0.4, 2.6, KUALI[1] + 0.6]} />
       <Lantern position={[-2.6, 2.6, -5.0]} />
-      {/* warm fill just inside the door, where guests are met */}
-      <pointLight position={[0.3, 2.3, -1.2]} intensity={9} distance={6} decay={2} color="#ffb070" />
+      {/* warm fill just inside the door, where guests are met, kept low so the
+          room stays dark between its lanterns */}
+      <pointLight position={[0.3, 2.3, -1.2]} intensity={4.5} distance={6} decay={2} color="#ff9a5a" />
+      <Seram aktif={inside && stage !== "ruangDukun"} />
       <RuangDukun />
     </group>
   );

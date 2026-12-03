@@ -3,9 +3,11 @@
 // bells as the wujud shows (a wail for the ghost), the fizzle and coughs of a
 // mix with no recipe, and the small poof the wujud leaves in. The dukun's
 // ilmu: his chant swelling as he charges, then each spell's own sound at the
-// release. Everything goes through a little room reverb. Silent while the
-// visitor has sound off; the context is made on first use, after a click, so
-// the browser allows it.
+// release; before it, his komat-kamit. Under all of it, the night
+// (suasanaMalam): wind, crickets, a drone, a tokek, whispers, a far howl,
+// changing with the room. Everything goes through a little room reverb.
+// Silent while the visitor has sound off; the context is made on first use,
+// after a click, so the browser allows it.
 let ctx = null;
 let out = null;
 let wet = null;
@@ -25,7 +27,7 @@ function newBus() {
 
 export function setSuara(on) {
   nyala = on;
-  if (!on) senyap();
+  if (!on) (senyap(), stopMalam());
 }
 
 export function senyap() {
@@ -422,4 +424,376 @@ export function ilmu(kind) {
   const t = a.currentTime;
   noise(a, t, "lowpass", 2500, 300, 0.5, 0.7, 0.18, 0.01, 0.7, 0.6);
   ILMU[kind]?.(a, t);
+}
+
+// His komat-kamit before a spell: a mantra muttered fast under the breath.
+// `syl` is the list of syllables ({ at, len, v }, seconds from now) that his
+// jaw moves to (DukunGlb.jsx), so the mouth and the mutter keep together. Each
+// syllable is a low voiced murmur through a vowel's formant, with a breath of
+// whisper over it and now and then a hissed "s".
+const VOKAL = [480, 650, 900, 1250, 1700];
+export function komat(syl) {
+  const a = audio();
+  if (!a) return;
+  const t0 = a.currentTime + 0.02;
+  for (const { at, len, v } of syl) {
+    const t = t0 + at;
+    const f = 105 + Math.random() * 30;
+    const o = osc(a, "sawtooth", f, t, t + len + 0.1);
+    o.frequency.exponentialRampToValueAtTime(f * (0.9 + Math.random() * 0.2), t + len);
+    const bp = a.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.Q.value = 5;
+    bp.frequency.value = VOKAL[Math.floor(Math.random() * VOKAL.length)];
+    o.connect(bp).connect(env(a, t, 0.09 * v, len * 0.3, len * 0.8, 0.5));
+    noise(a, t, "bandpass", 2400, 2000, len, 1.4, 0.035 * v, len * 0.25, len * 0.8, 0.5);
+    if (Math.random() < 0.18) noise(a, t + len * 0.6, "highpass", 5200, 5200, 0, 0.7, 0.03, 0.02, 0.09, 0.4);
+  }
+}
+
+// ───────── the house at night ─────────
+// A bed of sound under everything while the visitor is in GAIB, set by room:
+// outside, wind and crickets, a dog howling far off, an owl; in the front
+// room a low drone, a tokek on the wall, whispers from nowhere, a slow
+// gamelan note from another house, a wail; in the dukun's room the drone
+// deepens, a heart beats slowly and the whispers come closer. It has buses of
+// its own, so senyap() (which ends the moment's sounds) leaves it playing.
+const ROOM = {
+  luar: {
+    drone: 0.012,
+    wind: 0.08,
+    jangkrik: 0.01,
+    events: ["lolong", "lolong", "burungHantu", "burungHantu", "gamelan", "bisik"],
+  },
+  tamu: {
+    drone: 0.03,
+    wind: 0.025,
+    jangkrik: 0.003,
+    events: ["tokek", "tokek", "bisik", "bisik", "gamelan", "gamelan", "lolong", "ratap"],
+  },
+  dukun: {
+    drone: 0.055,
+    wind: 0.012,
+    jangkrik: 0,
+    events: ["bisik", "bisik", "bisik", "gamelan", "ratap", "geram"],
+  },
+};
+let malam = null;
+// Run `fn` with its sounds going to the night's buses instead of the moment's.
+function diMalam(fn) {
+  const keep = bus;
+  bus = malam.bus;
+  try {
+    fn();
+  } finally {
+    bus = keep;
+  }
+}
+
+export function suasanaMalam(room) {
+  if (!room || !nyala) return stopMalam();
+  const a = audio();
+  if (!a) return;
+  // not yet allowed to play: start on the visitor's next touch
+  if (a.state === "suspended") document.addEventListener("pointerdown", () => a.resume(), { once: true });
+  if (!malam) malam = mulaiMalam(a);
+  malam.room = room;
+  const r = ROOM[room] || ROOM.tamu;
+  const t = a.currentTime;
+  malam.drone.gain.setTargetAtTime(r.drone, t, 1.2);
+  malam.wind.gain.setTargetAtTime(r.wind, t, 1.2);
+  malam.jangkrik.gain.setTargetAtTime(r.jangkrik, t, 1.2);
+}
+
+export function stopMalam() {
+  if (!malam) return;
+  const m = malam;
+  malam = null;
+  clearInterval(m.timer);
+  for (const g of [m.bus.dry, m.bus.rev]) g.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.4);
+  setTimeout(() => {
+    m.stops.forEach((s) => {
+      try {
+        s.stop();
+      } catch {}
+    });
+    m.bus.dry.disconnect();
+    m.bus.rev.disconnect();
+  }, 2500);
+}
+
+function mulaiMalam(a) {
+  const t = a.currentTime;
+  // the night's own dry and reverb buses, fading in
+  const dry = a.createGain();
+  const rev = a.createGain();
+  for (const g of [dry, rev]) {
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.setTargetAtTime(1, t, 1.5);
+  }
+  dry.connect(out);
+  rev.connect(wet);
+  const stops = [];
+  const forever = (node) => (node.start(t), stops.push(node), node);
+
+  // the drone: two low notes beating against each other, a fifth, and a
+  // tritone for the unease, through a filter that breathes slowly
+  const drone = a.createGain();
+  drone.gain.value = 0;
+  drone.connect(dry);
+  const dlp = a.createBiquadFilter();
+  dlp.type = "lowpass";
+  dlp.frequency.value = 340;
+  dlp.Q.value = 2;
+  dlp.connect(drone);
+  const dl = forever(a.createOscillator());
+  dl.frequency.value = 0.045;
+  const dd = a.createGain();
+  dd.gain.value = 140;
+  dl.connect(dd).connect(dlp.frequency);
+  for (const [f, type, k] of [
+    [55, "sine", 1],
+    [55.35, "sine", 0.9],
+    [82.5, "triangle", 0.45],
+    [116.5, "sine", 0.18],
+  ]) {
+    const o = forever(a.createOscillator());
+    o.type = type;
+    o.frequency.value = f;
+    const g = a.createGain();
+    g.gain.value = k;
+    o.connect(g).connect(dlp);
+  }
+
+  // the wind: noise through a band that wanders and swells
+  const wind = a.createGain();
+  wind.gain.value = 0;
+  wind.connect(dry);
+  const wsrc = forever(a.createBufferSource());
+  wsrc.buffer = noiseBuf;
+  wsrc.loop = true;
+  const wbp = a.createBiquadFilter();
+  wbp.type = "bandpass";
+  wbp.Q.value = 1.1;
+  wbp.frequency.value = 500;
+  const wamp = a.createGain();
+  wsrc.connect(wbp).connect(wamp).connect(wind);
+
+  // crickets: two high tones chopped into chirps
+  const jangkrik = a.createGain();
+  jangkrik.gain.value = 0;
+  jangkrik.connect(dry);
+  for (const [f, rate, chirp] of [
+    [4400, 31, 2.3],
+    [5100, 27, 1.7],
+  ]) {
+    const o = forever(a.createOscillator());
+    o.frequency.value = f;
+    const am = a.createGain();
+    am.gain.value = 0;
+    const fast = forever(a.createOscillator());
+    fast.type = "square";
+    fast.frequency.value = rate;
+    const slow = forever(a.createOscillator());
+    slow.type = "square";
+    slow.frequency.value = chirp;
+    const gate = a.createGain();
+    gate.gain.value = 0;
+    fast.connect(am.gain);
+    slow.connect(gate.gain);
+    o.connect(am).connect(gate).connect(jangkrik);
+  }
+
+  const m = {
+    bus: { dry, rev },
+    drone,
+    wind,
+    jangkrik,
+    stops,
+    room: "tamu",
+    next: t + 3,
+    beat: t + 1,
+  };
+  // the slow things: the wind's swells, the heartbeat, and now and then
+  // something in the night
+  m.timer = setInterval(() => {
+    if (malam !== m || !nyala) return;
+    const now = a.currentTime;
+    wbp.frequency.setTargetAtTime(260 + Math.random() * 700, now, 1.5);
+    wamp.gain.setTargetAtTime(0.5 + Math.random() * 0.8, now, 1.2);
+    if (m.room === "dukun") {
+      if (m.beat < now) m.beat = now + 0.05;
+      while (m.beat < now + 1) {
+        const at = m.beat;
+        diMalam(() => detak(a, at));
+        m.beat += 1.15;
+      }
+    }
+    if (now >= m.next) {
+      const ev = (ROOM[m.room] || ROOM.tamu).events;
+      const kind = ev[Math.floor(Math.random() * ev.length)];
+      diMalam(() => MALAM[kind](a, now + 0.05));
+      m.next = now + 6 + Math.random() * 7;
+    }
+  }, 500);
+  return m;
+}
+
+// a heart, slow and low: lub-dub
+function detak(a, t) {
+  tone(a, t, "sine", 62, 38, 0.12, 0.16, 0.008, 0.18, 0.15);
+  tone(a, t + 0.27, "sine", 55, 34, 0.12, 0.1, 0.008, 0.16, 0.15);
+}
+
+const MALAM = {
+  // a dog howling far off, and a second one answering
+  lolong(a, t) {
+    for (const [d, f0, k] of [
+      [0, 400, 1],
+      [1.3, 460, 0.6],
+    ]) {
+      const s = t + d,
+        end = s + 3.2;
+      const o = osc(a, "sawtooth", f0, s, end);
+      o.frequency.exponentialRampToValueAtTime(f0 * 1.55, s + 0.7);
+      o.frequency.setValueAtTime(f0 * 1.55, s + 1.6);
+      o.frequency.exponentialRampToValueAtTime(f0 * 1.05, s + 2.9);
+      const vib = osc(a, "sine", 5.2, s, end);
+      const vd = a.createGain();
+      vd.gain.value = 9;
+      vib.connect(vd).connect(o.frequency);
+      const bp = a.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.value = 850;
+      bp.Q.value = 2.5;
+      const lp = a.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = 1300;
+      o.connect(bp)
+        .connect(lp)
+        .connect(hold(a, s, 0.05 * k, 0.5, 1.6, 1.0, 1.3));
+    }
+  },
+  // an owl: huu, hu-huuu
+  burungHantu(a, t) {
+    for (const [d, len] of [
+      [0, 0.55],
+      [0.9, 0.18],
+      [1.15, 0.7],
+    ]) {
+      const o = tone(a, t + d, "sine", 400, 350, len, 0.07, 0.05, len, 0.9);
+      o.detune.value = Math.random() * 20;
+    }
+  },
+  // a tokek on the wall, slowing as it goes: to-kek, to-kek
+  tokek(a, t) {
+    const n = 4 + Math.floor(Math.random() * 4);
+    noise(a, t, "bandpass", 900, 700, 0.4, 3, 0.04, 0.02, 0.4, 0.3);
+    for (let i = 0; i < n; i++) {
+      const s = t + 0.7 + i * (0.95 + i * 0.06);
+      const k = 1 - (i / n) * 0.55;
+      tone(a, s, "square", 640, 410, 0.08, 0.035 * k, 0.004, 0.09, 0.4);
+      tone(a, s + 0.17, "square", 980, 620, 0.07, 0.05 * k, 0.003, 0.08, 0.4);
+      noise(a, s + 0.17, "bandpass", 2600, 2600, 0, 3, 0.04 * k, 0.002, 0.03, 0.3);
+    }
+  },
+  // someone whispering, left or right of you, and gone
+  bisik(a, t) {
+    const g = a.createGain();
+    g.gain.value = 0;
+    const p0 = (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.4);
+    if (a.createStereoPanner) {
+      const pan = a.createStereoPanner();
+      pan.pan.setValueAtTime(p0, t);
+      pan.pan.linearRampToValueAtTime(p0 * 0.3, t + 2);
+      g.connect(pan);
+      route(a, pan, 0.9);
+    } else route(a, g, 0.9);
+    const src = a.createBufferSource();
+    src.buffer = noiseBuf;
+    src.loop = true;
+    const bp = a.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.Q.value = 3;
+    bp.frequency.setValueAtTime(2200, t);
+    src.connect(bp).connect(g);
+    let s = t;
+    const n = 6 + Math.floor(Math.random() * 6);
+    for (let i = 0; i < n; i++) {
+      const len = 0.07 + Math.random() * 0.12;
+      bp.frequency.setValueAtTime(1600 + Math.random() * 2400, s);
+      g.gain.setValueAtTime(0, s);
+      g.gain.linearRampToValueAtTime(0.06 + Math.random() * 0.05, s + len * 0.3);
+      g.gain.linearRampToValueAtTime(0, s + len);
+      s += len + 0.03 + Math.random() * 0.1;
+    }
+    src.start(t);
+    src.stop(s + 0.2);
+  },
+  // a gamelan note or two from far away, a little out of tune
+  gamelan(a, t) {
+    const low = SLENDRO.map((f) => f / 2);
+    const n = 1 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) {
+      const f = low[Math.floor(Math.random() * low.length)] * 0.985;
+      tone(a, t + i * 1.1, "sine", f, f, 0, 0.05, 0.004, 3.2, 1.2);
+      tone(a, t + i * 1.1, "sine", f * 1.007, f * 1.007, 0, 0.035, 0.004, 3, 1.2);
+      tone(a, t + i * 1.1, "sine", f * 2.76, f * 2.76, 0, 0.012, 0.003, 0.8, 1.2);
+    }
+  },
+  // a woman's wail somewhere in the dark
+  ratap(a, t) {
+    const o = osc(a, "sine", 520, t, t + 3.6);
+    o.frequency.exponentialRampToValueAtTime(880, t + 1.1);
+    o.frequency.exponentialRampToValueAtTime(610, t + 3.2);
+    const lfo = osc(a, "sine", 6, t, t + 3.6);
+    const d = a.createGain();
+    d.gain.value = 18;
+    lfo.connect(d).connect(o.frequency);
+    const lp = a.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 1400;
+    o.connect(lp).connect(hold(a, t, 0.035, 0.8, 1.4, 1.3, 1.4));
+  },
+  // something large breathing out, low, close
+  geram(a, t) {
+    hiss(a, "lowpass", 260, 1.2, t, t + 3).connect(hold(a, t, 0.12, 1.1, 0.4, 1.3, 0.5));
+    const o = osc(a, "sawtooth", 46, t, t + 3);
+    const lp = a.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 180;
+    o.connect(lp).connect(hold(a, t, 0.05, 1.1, 0.4, 1.3, 0.4));
+  },
+};
+
+// Old wood creaking under a weight that is not there (the rocking chair in
+// the front room, Seram.jsx): a stick-slip rasp, `k` from 0 to 1. Only while
+// the night plays.
+export function derit(k = 1) {
+  if (!malam || !nyala || !ctx) return;
+  const a = ctx;
+  diMalam(() => {
+    const t = a.currentTime;
+    const len = 0.35 + Math.random() * 0.3;
+    const o = osc(a, "sawtooth", 70, t, t + len + 0.05);
+    const n = 24;
+    const f = new Float32Array(n),
+      g = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      f[i] = 55 + Math.random() * 90 + (i / n) * 30;
+      g[i] = (Math.random() < 0.6 ? 0.3 + Math.random() * 0.7 : 0.05) * Math.sin((i / (n - 1)) * Math.PI);
+    }
+    o.frequency.setValueCurveAtTime(f, t, len);
+    const amp = a.createGain();
+    amp.gain.value = 0;
+    amp.gain.setValueCurveAtTime(g, t, len);
+    const bp = a.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.value = 900 + Math.random() * 500;
+    bp.Q.value = 6;
+    const lvl = a.createGain();
+    lvl.gain.value = 0.11 * k;
+    o.connect(amp).connect(bp).connect(lvl);
+    route(a, lvl, 0.5);
+  });
 }

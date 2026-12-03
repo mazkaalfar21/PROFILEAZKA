@@ -246,7 +246,7 @@ function Keris(props) {
 const kelopak = new THREE.SphereGeometry(1, 8, 6);
 const merah = new THREE.MeshStandardMaterial({ color: "#6a0c10", roughness: 0.7 });
 const putih = new THREE.MeshStandardMaterial({ color: "#e8dfcf", roughness: 0.7 });
-function Kembang(props) {
+export function Kembang(props) {
   const red = useRef();
   const white = useRef();
   const petals = useMemo(() => {
@@ -294,7 +294,7 @@ function Kembang(props) {
 }
 
 // A brass pedupaan on three legs, embers in it, smoke of kemenyan rising.
-function Pedupaan(props) {
+export function Pedupaan(props) {
   const puffs = useRef([]);
   const N = 14;
   useFrame(({ clock }) => {

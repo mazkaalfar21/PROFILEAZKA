@@ -15,7 +15,7 @@ export const gaib = {
   kuali: { color: new THREE.Color("#3a7a4a"), boil: 0.3 },
   // The dukun room's weather (Sihir suasana).
   mood: { flame: new THREE.Color("#ffb347"), light: new THREE.Color("#ff9a4a"), fog: new THREE.Color("#0b0708"), level: 1 },
-  dukun: { pose: "duduk", cast: 0 }, // duduk | bicara | sihir
+  dukun: { pose: "duduk", cast: 0, komat: null }, // duduk | bicara | sihir
   cat: { x: 0.35, z: -1.5, heading: Math.PI, petting: false, sit: 1 },
   ball: null, // { pos: Vector3, vel: Vector3, rest: bool }
   racik: null, // a brew bursting into its wujud: { wujud, t0 } (Racik.jsx)

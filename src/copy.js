@@ -193,7 +193,7 @@ export const COPY = {
       },
       petir: { teks: "Petir kupanggil masuk ke rumah. Atapnya tidak bolong, tenang saja.", teknik: "Kilat dibentuk ulang secara acak di setiap kedipan" },
       melayang: { teks: "Ilmu meringankan tubuh. Lilin, sesajen, Si Ireng, bahkan aku sendiri jadi seringan kapas.", teknik: "Satu nilai menggerakkan semua yang melayang" },
-      khodam: { teks: "Itu khodamku, naga api penjaga rumah ini. Dia cuma keluar sebentar untuk menyapa.", teknik: "2.500 titik cahaya; tubuhnya mengikuti jejak kepalanya sendiri, dihitung shader" },
+      khodam: { teks: "Itu khodamku, naga api penjaga rumah ini. Dia cuma keluar sebentar untuk menyapa.", teknik: "Naga dari kode: sisik, sirip api, cakar dan rahangnya dibentuk lalu digerakkan di vertex shader mengikuti jejak kepalanya sendiri" },
       suasana: [
         { flame: "#7ab8ff", light: "#5a8cff", fog: "#04060d", level: 1.1, teks: "Api biru. Udara mendadak dingin, kan?" },
         { flame: "#ff4a3a", light: "#ff3a2a", fog: "#120303", level: 1.2, teks: "Merah. Jangan menatap apinya terlalu lama." },
@@ -201,6 +201,12 @@ export const COPY = {
         { flame: "#ffb347", light: "#ff9a4a", fog: "#0b0708", level: 1, teks: "Kembali hangat. Semua ini cuma cahaya dan warna yang diatur kode, tanpa satu gambar pun." },
       ],
       suasanaTeknik: "Lampu, kabut, dan warna api diubah langsung",
+      // the mantra he mutters under his breath first, komat-kamit
+      komat: [
+        "Hong wilaheng… sekaring bawana langgeng… sun matek ajiku…",
+        "Sedulur papat kalima pancer… tangia… tekaa sakersaku…",
+        "Kumpul… kumpul… para lelembut… rungokna swaraku…",
+      ],
       // what he murmurs while the spell gathers
       rapalan: ["Hmmm… diam sebentar. Ilmunya sedang turun…", "Sssst… rasakan hawanya berubah…", "Hmmm… ilmu lama, dunia baru… datanglah…"],
       penutup: "Butuh dukun untuk project-mu? Nyalakan lilinnya.",

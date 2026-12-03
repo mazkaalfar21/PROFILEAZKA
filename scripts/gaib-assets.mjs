@@ -1,7 +1,8 @@
 // Prepares the dunia gaib's 3D models (assets-src/gaib/README.md) for the web:
 // reads each source (a .glb, or a folder holding a .gltf with its files),
 // drops what is unused, merges duplicates, resamples the animations, turns
-// textures into WebP (at most 1024 px) and compresses the geometry with
+// textures into WebP (at most 1024 px; the dukun's 2048, as the camera comes
+// close to his face) and compresses the geometry with
 // DRACO. Writes public/gaib/<id>.glb and lists them in public/gaib/manifest.json,
 // which the scene reads to swap its stand-ins for the real thing.
 //
@@ -19,6 +20,7 @@ import path from "node:path";
 const SRC = "assets-src/gaib";
 const OUT = "public/gaib";
 const MODELS = ["kucing", "dukun", "rumah"];
+const TEXTURE = { dukun: 2048 };
 const info = process.argv.includes("--info");
 
 const io = new NodeIO()
@@ -67,7 +69,7 @@ for (const id of MODELS) {
     prune(),
     weld(),
     resample(),
-    textureCompress({ encoder: sharp, targetFormat: "webp", resize: [1024, 1024], quality: 82 }),
+    textureCompress({ encoder: sharp, targetFormat: "webp", resize: [TEXTURE[id] || 1024, TEXTURE[id] || 1024], quality: 82 }),
     draco({ quantizePosition: 14 }),
   );
   const out = path.join(OUT, id + ".glb");

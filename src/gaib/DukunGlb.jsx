@@ -7,9 +7,10 @@ import { asset } from "../asset";
 import { gaib } from "./store";
 import { glow } from "./textures";
 
-// Mbah Dukun as a real model (public/gaib/dukun.glb): the Parameswara
-// Chronicles sorcerer, rigged in Mixamo. The model has one clip (sitting on a
-// chair, idle); everything else is laid over it on the Mixamo bones, so he
+// Mbah Dukun as a real model (public/gaib/dukun.glb): the site owner's own
+// character, made 3D from the owner's character sheet and rigged in code with
+// Mixamo bone names (scripts/rig-dukun.mjs). The model has one clip (standing,
+// breathing); everything else is laid over it on those bones, so he
 // sits bersila on the floor and his hands go where the moment needs (two-bone
 // IK, the elbows bending like a person's):
 //
@@ -18,24 +19,24 @@ import { glow } from "./textures";
 //   then looks at the guest;
 // - talking (gaib.dukun.pose "bicara"), his right hand opens and moves with
 //   the words while his head nods;
+// - before a spell he mutters its mantra, komat-kamit (gaib.dukun.komat =
+//   { t0, syl }): head bowed, palms together before his chest, rocking, his
+//   jaw opening on each syllable of the mutter (suara.js komat() plays the
+//   same syllables) and wisps of it leaving his lips;
 // - a spell (gaib.dukun.spell = { kind, t0 }) is a gesture of its own for each
 //   ilmu (perform() below), its magic let loose at SPELL.charge. The point it
 //   gathers at goes to gaib.dukun.orb for the effects (Magic.jsx), the hands'
 //   to gaib.dukun.hands.
 export const DUKUN_GLB = {
   url: () => asset("/gaib/dukun.glb"),
-  height: 1.66, // standing height of the bind pose, metres
-  credit: {
-    what: "Mbah Dukun",
-    name: "Parameswara Chronicles: Sorcerer Sitting",
-    by: "Dr Helmi Norman",
-    url: "https://sketchfab.com/3d-models/parameswara-chronicles-sorcerer-sitting-d8526aab1e8644199c8fe426fed92ecd",
-    license: "CC BY 4.0",
-  },
+  height: 1.7, // standing height of the bind pose, metres
+  credit: null, // the owner's own character, nothing to credit
 };
 
-// The beats of a spell, in seconds from its start.
-export const SPELL = { gather: 0.8, charge: 2.2, release: 2.55, end: 4.3 };
+// The beats of a spell, in seconds from its start. Before it he mutters its
+// mantra for `komat` seconds (gaib.dukun.komat; the spell's t0 is when the
+// mutter ends).
+export const SPELL = { komat: 2.4, gather: 0.8, charge: 2.2, release: 2.55, end: 4.3 };
 // How long each ilmu holds him, from its start: the longer ones keep their
 // gesture while their magic plays out.
 const SPELL_END = { petir: 4.7, melayang: 7.6, khodam: 8.0 };
@@ -72,6 +73,7 @@ export default function DukunGlb({ onSeat }) {
   const holder = useRef();
   const sparkGroup = useRef();
   const sparks = useRef([]);
+  const wisps = useRef([]);
   const rig = useRef(null);
 
   useEffect(() => {
@@ -79,6 +81,15 @@ export default function DukunGlb({ onSeat }) {
       if (o.isMesh) {
         o.castShadow = false;
         o.frustumCulled = false;
+        // the texture came out of the image-to-3D dark: let it glow a little
+        // with its own colours, so his face reads in the dim room
+        const m = o.material;
+        if (m?.map && !m.emissiveMap) {
+          m.emissive.set("#ffffff");
+          m.emissiveMap = m.map;
+          m.emissiveIntensity = 0.28;
+          m.needsUpdate = true;
+        }
       }
     });
     const mixer = new THREE.AnimationMixer(scene);
@@ -86,6 +97,7 @@ export default function DukunGlb({ onSeat }) {
     if (clip) mixer.clipAction(clip).play();
     const b = {
       head: bone(scene, /Head_\d|Head$/),
+      jaw: bone(scene, /Jaw/),
       neck: bone(scene, /Neck/),
       spine: bone(scene, /Spine2/),
       spine1: bone(scene, /Spine1/),
@@ -106,7 +118,14 @@ export default function DukunGlb({ onSeat }) {
       sparkGroup.current.add(s);
       sparks.current[i] = s;
     });
-    rig.current = { mixer, b, w: [0, 0], talk: 0, look: 0 };
+    // Wisps of his mutter leaving his lips, in room space like the sparks.
+    wisps.current = Array.from({ length: 10 }, () => {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: "#ffd9a0", opacity: 0 }));
+      s.scale.setScalar(0.0001);
+      sparkGroup.current.add(s);
+      return { s, age: 9, vel: new THREE.Vector3() };
+    });
+    rig.current = { mixer, b, w: [0, 0], talk: 0, look: 0, komat: 0, puff: 0 };
     if (import.meta.env.DEV) gaib._dukunRig = rig.current;
     // His seat: the hips' height once seated, in the dukun's own frame.
     mixer.update(0.01);
@@ -119,6 +138,7 @@ export default function DukunGlb({ onSeat }) {
     return () => {
       mixer.stopAllAction();
       sparks.current.forEach((s) => s?.parent?.remove(s));
+      wisps.current.forEach((w) => w.s.parent?.remove(w.s));
       rig.current = null;
     };
   }, [scene, gltf]);
@@ -137,6 +157,7 @@ export default function DukunGlb({ onSeat }) {
       elbow: new THREE.Vector3(),
       chest: new THREE.Vector3(),
       head: new THREE.Vector3(),
+      mouth: new THREE.Vector3(),
       orb: new THREE.Vector3(),
       t: [new THREE.Vector3(), new THREE.Vector3()],
       g: [new THREE.Vector3(), new THREE.Vector3()],
@@ -338,12 +359,27 @@ export default function DukunGlb({ onSeat }) {
 
     // How much the spell holds him, easing in and out so no beat snaps.
     const weight = on ? sm(0, 0.45, ph) * (1 - sm(end - 1.0, end, ph)) : 0;
+    // The mutter before it: kt seconds since he began. He rocks, head bowed,
+    // palms together before his chest, until the gesture takes his hands.
+    const komat = gaib.dukun.komat;
+    const kt = komat ? performance.now() / 1000 - komat.t0 : -1;
+    const K = SPELL.komat;
+    const kw = kt >= 0 && kt < K + 1.2 ? sm(0, 0.5, kt) * (1 - sm(K + 0.2, K + 1.0, kt)) : 0;
+    r.komat = kw;
+    // how open his mouth is: a bump for each syllable
+    let mouth = 0;
+    if (komat && kt >= 0 && kt < K) {
+      for (const q of komat.syl) {
+        const u = (kt - q.at) / q.len;
+        if (u > 0 && u < 1) mouth = Math.max(mouth, Math.sin(u * Math.PI) * q.v);
+      }
+    }
     if (on) perform(spell.kind, ph, t);
     gaib.dukun.orb = on ? v.orb : null;
 
     // ── body ──
     if (b.spine) {
-      v.eu.set(pose.lean * weight + Math.sin(t * 1.1) * 0.015, 0, 0);
+      v.eu.set(pose.lean * weight + Math.sin(t * 1.1) * 0.015 + (0.05 + Math.sin(kt * 5.4) * 0.06) * kw, 0, 0);
       b.spine.quaternion.multiply(v.qd.setFromEuler(v.eu));
       b.spine.updateWorldMatrix(false, true);
     }
@@ -352,9 +388,9 @@ export default function DukunGlb({ onSeat }) {
     if (b.head) {
       b.head.getWorldPosition(v.head);
       const camYaw = Math.atan2(camera.position.x - v.head.x, camera.position.z - v.head.z);
-      const glance = (Math.sin(t * 0.37) > 0.35 ? 1 : 0) * (1 - weight);
+      const glance = (Math.sin(t * 0.37) > 0.35 ? 1 : 0) * (1 - weight) * (1 - kw);
       r.look = damp(r.look, glance + r.talk * 0.6, 1.5, dt);
-      let pitch = pose.pitch * weight + Math.sin(t * 5.2) * 0.06 * r.talk;
+      let pitch = pose.pitch * weight + Math.sin(t * 5.2) * 0.06 * r.talk + (0.18 + mouth * 0.05) * kw;
       let yaw = THREE.MathUtils.clamp(camYaw, -0.5, 0.5) * r.look + Math.sin(t * 1.4) * 0.1 * r.talk + pose.yaw * weight;
       const naga = gaib.fx?.naga;
       const track = on && naga ? pose.track * weight : 0;
@@ -371,6 +407,15 @@ export default function DukunGlb({ onSeat }) {
       b.head.quaternion.multiply(v.qd.setFromEuler(v.eu));
       b.head.updateWorldMatrix(false, true);
     }
+    // His jaw: muttering, and a little with his words when he talks. Set
+    // outright, not laid over the clip: the clip holds the jaw still, and
+    // three.js does not write a value that has not changed, so a multiply
+    // here would pile up frame on frame.
+    if (b.jaw) {
+      const open = mouth * 0.09 * kw + Math.max(0, Math.sin(t * 13)) * Math.max(0, Math.sin(t * 3.1)) * 0.05 * r.talk;
+      b.jaw.quaternion.setFromEuler(v.eu.set(open, 0, 0));
+      b.jaw.updateWorldMatrix(false, true);
+    }
 
     // ── arms ──
     // At rest his hands lie on his knees; talking, the right one opens toward
@@ -383,6 +428,7 @@ export default function DukunGlb({ onSeat }) {
       if (i === 1 && r.talk > 0.001) {
         v.h[1].lerp(put(v.g[1], v.chest, -0.24 + Math.sin(t * 1.9) * 0.05, -0.08 + Math.sin(t * 3.3) * 0.04, 0.3 + Math.sin(t * 2.6) * 0.03), r.talk * 0.75);
       }
+      if (kw > 0.001) v.h[i].lerp(put(v.g[i], v.chest, s * 0.028, 0.03 + Math.sin(kt * 5.4) * 0.01, 0.27), kw);
       if (weight > 0.001) v.h[i].lerp(v.t[i], weight);
       reach(b, i, v.h[i], 1);
     }
@@ -397,6 +443,30 @@ export default function DukunGlb({ onSeat }) {
       s.scale.setScalar(0.0001 + weight * pose.glow[i] * (0.22 + Math.sin(t * 13 + i) * 0.05));
       s.material.color.copy(gaib.mood.flame);
     });
+
+    // Wisps of the mantra: a puff from his lips on each syllable, drifting
+    // out and up and fading.
+    if (b.head) {
+      b.head.localToWorld(v.mouth.set(0, 0.012, 0.15));
+      v.mouth.copy(sparkGroup.current.worldToLocal(v.mouth));
+    }
+    r.puff += mouth * kw * dt * 9;
+    for (const w of wisps.current) {
+      if (w.age > 1.4 && r.puff >= 1) {
+        r.puff -= 1;
+        w.age = 0;
+        w.s.position.copy(v.mouth);
+        w.vel.set((Math.random() - 0.5) * 0.08, 0.05 + Math.random() * 0.06, 0.07 + Math.random() * 0.05);
+      }
+      w.age += dt;
+      const life = w.age / 1.4;
+      if (life < 1) {
+        w.s.position.addScaledVector(w.vel, dt);
+        w.s.scale.setScalar(0.025 + life * 0.07);
+        w.s.material.opacity = Math.sin(life * Math.PI) * 0.5;
+      } else w.s.material.opacity = 0;
+    }
+    r.puff = Math.min(r.puff, 2);
   });
 
   return (
